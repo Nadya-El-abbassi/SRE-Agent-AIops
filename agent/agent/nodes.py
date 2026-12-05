@@ -63,9 +63,30 @@ def decider(state: AgentState) -> dict:
     }
 
 def attendre_validation(state: AgentState) -> dict:
-    # STUB : on simule une validation humaine accordée.
-    return {"timeline": _log(state, "Validation humaine reçue (simulée)")}
+    diag = state["diagnosis"]
+    action = diag["action_proposee"]
+    commande = construire_commande(action, state["alert"], dry_run=True)
 
+    print("\n=== VALIDATION HUMAINE REQUISE ===")
+    print(f"Cause     : {diag['cause_probable']}")
+    print(f"Confiance : {diag['confiance']:.0%}")
+    print(f"Action    : {action} (risque {diag['risque']})")
+    print(f"Commande  : {commande}")
+
+    try:
+        reponse = input("Approuver cette action ? [o/N] : ").strip().lower()
+    except EOFError:
+        reponse = ""          # pas de terminal interactif : on refuse par prudence
+
+    if reponse in ("o", "oui", "y", "yes"):
+        return {
+            "validation": "accordee",
+            "timeline": _log(state, "Validation humaine : ACCORDÉE"),
+        }
+    return {
+        "validation": "refusee",
+        "timeline": _log(state, "Validation humaine : REFUSÉE"),
+    }
 
 def executer(state: AgentState) -> dict:
     action = state["diagnosis"]["action_proposee"]
@@ -85,7 +106,9 @@ def verifier(state: AgentState) -> dict:
 
 def rapport(state: AgentState) -> dict:
     diag = state["diagnosis"]
-    if "action_result" in state:
+    if state.get("validation") == "refusee":
+        action = f"Refusée par l'opérateur : {diag['action_proposee']} non exécutée"
+    elif "action_result" in state:
         action = state["action_result"]
     else:
         action = f"Suggestion seule : {diag['action_proposee']} (non exécutée)"

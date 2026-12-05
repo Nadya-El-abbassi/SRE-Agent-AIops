@@ -23,5 +23,6 @@ class AgentState(TypedDict, total=False):
     verified: bool
     # Rapport
     report: str
+    validation: Literal["accordee", "refusee"]
     # Chronologie pour le rapport d'incident
     timeline: list[str]

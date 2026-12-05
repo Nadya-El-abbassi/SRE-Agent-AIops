@@ -17,6 +17,9 @@ def route_apres_decision(state: AgentState) -> str:
     """Choisit la branche selon la décision prise par le nœud `decider`."""
     return state["decision"]
 
+def route_apres_validation(state: AgentState) -> str:
+    return "executer" if state["validation"] == "accordee" else "rapport"
+
 
 def build_graph():
     g = StateGraph(AgentState)
@@ -46,10 +49,15 @@ def build_graph():
             "attendre_validation": "attendre_validation",
             "executer": "executer",
         },
+        
     )
 
     # 4. Après validation, on exécute
-    g.add_edge("attendre_validation", "executer")
+    g.add_conditional_edges(
+        "attendre_validation",
+        route_apres_validation,
+        {"executer": "executer", "rapport": "rapport"},
+)
 
     # 5. Fin du parcours
     g.add_edge("executer", "verifier")
