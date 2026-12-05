@@ -38,6 +38,7 @@ Règles :
 - confiance : nombre entre 0 et 1. Si les indices sont ambigus ou contradictoires, mets une confiance basse.
 - risque : "faible" si l'action est facilement réversible, "moyen" ou "eleve" sinon.
 - Réponds UNIQUEMENT avec un objet JSON de cette forme, sans texte autour :
+- Rédige cause_probable en français, en une phrase courte.
 {"cause_probable": "...", "confiance": 0.0, "action_proposee": "...", "risque": "..."}
 """
 

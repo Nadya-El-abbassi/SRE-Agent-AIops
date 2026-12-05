@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from .state import AgentState
 from .llm import diagnostiquer_avec_llm
+from .actions import risque_de, construire_commande, SEUIL_CONFIANCE_AUTO
 
 
 def _log(state: AgentState, message: str) -> list[str]:
@@ -36,22 +37,30 @@ def diagnostiquer(state: AgentState) -> dict:
     }
 
 def decider(state: AgentState) -> dict:
-    # STUB simple : on applique le niveau d'autonomie choisi.
     niveau = state.get("autonomy_level", "validation")
     diag = state["diagnosis"]
+    action = diag["action_proposee"]
 
-    if niveau == "suggestion":
+    # Le risque vient du catalogue, pas du LLM
+    risque = risque_de(action)
+    diag = {**diag, "risque": risque}
+
+    if action == "aucune" or niveau == "suggestion":
         decision = "suggerer"
-    elif niveau == "automatique" and diag["risque"] == "faible":
+        raison = "pas d'action ou suggestion seule"
+    elif (niveau == "automatique" and risque == "faible"
+          and diag["confiance"] >= SEUIL_CONFIANCE_AUTO):
         decision = "executer"
+        raison = f"risque {risque}, confiance suffisante"
     else:
         decision = "attendre_validation"
+        raison = f"risque {risque}, confiance {diag['confiance']:.0%}"
 
     return {
+        "diagnosis": diag,
         "decision": decision,
-        "timeline": _log(state, f"Décision : {decision} (niveau {niveau})"),
+        "timeline": _log(state, f"Décision : {decision} (niveau {niveau}, {raison})"),
     }
-
 
 def attendre_validation(state: AgentState) -> dict:
     # STUB : on simule une validation humaine accordée.
@@ -59,13 +68,12 @@ def attendre_validation(state: AgentState) -> dict:
 
 
 def executer(state: AgentState) -> dict:
-    # STUB : plus tard, vraie action kubectl en dry-run d'abord.
     action = state["diagnosis"]["action_proposee"]
+    commande = construire_commande(action, state["alert"], dry_run=True)
     return {
-        "action_result": f"[dry-run] {action} simulé",
-        "timeline": _log(state, f"Action exécutée : {action} (dry-run)"),
+        "action_result": f"[dry-run] {commande}",
+        "timeline": _log(state, f"Action préparée (dry-run) : {commande}"),
     }
-
 
 def verifier(state: AgentState) -> dict:
     # STUB : plus tard, on re-interroge Prometheus.
