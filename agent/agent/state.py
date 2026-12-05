@@ -1,0 +1,27 @@
+from typing import TypedDict, Optional, Literal
+
+
+class Diagnosis(TypedDict):
+    cause_probable: str
+    confiance: float          # entre 0 et 1
+    action_proposee: str      # ex. "rollout_restart", "scale", "rollback", "patch_resources"
+    risque: Literal["faible", "moyen", "eleve"]
+
+
+class AgentState(TypedDict, total=False):
+    # Entrée
+    alert: dict
+    # Contexte collecté
+    context: dict
+    # Diagnostic
+    diagnosis: Diagnosis
+    # Décision
+    autonomy_level: Literal["suggestion", "validation", "automatique"]
+    decision: Literal["suggerer", "attendre_validation", "executer"]
+    # Exécution et vérification
+    action_result: str
+    verified: bool
+    # Rapport
+    report: str
+    # Chronologie pour le rapport d'incident
+    timeline: list[str]
