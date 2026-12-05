@@ -1,0 +1,27 @@
+{
+  "alert": {
+    "name": "HighLatencyP95",
+    "severity": "warning",
+    "fired_at": "2026-12-05T12:05:00Z",
+    "labels": { "namespace": "default", "deployment": "skypulse", "pod": "skypulse-7d9f8b6c4-k8n2w" }
+  },
+  "context": {
+    "metrics": {
+      "memory_usage_mb": 240,
+      "memory_limit_mb": 512,
+      "cpu_usage_percent": 97,
+      "error_rate_5xx": 0.02,
+      "latency_p95_ms": 2400,
+      "restart_count": 0
+    },
+    "logs": [
+      "INFO  prediction request received",
+      "WARN  request queue length: 85",
+      "WARN  worker busy, request waiting 1.8s"
+    ],
+    "describe": "State: Running, Ready: True, Restart Count: 0, Limits: cpu 500m, Requests: cpu 250m",
+    "events": [
+      "Normal Pulled: Container image already present on machine"
+    ]
+  }
+}

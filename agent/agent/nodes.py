@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from .state import AgentState
+from .llm import diagnostiquer_avec_llm
 
 
 def _log(state: AgentState, message: str) -> list[str]:
@@ -24,19 +25,15 @@ def collecter_contexte(state: AgentState) -> dict:
 
 
 def diagnostiquer(state: AgentState) -> dict:
-    # STUB : plus tard, appel au LLM avec sortie structurée.
-    diagnosis = {
-        "cause_probable": "Limite mémoire trop basse (OOMKilled)",
-        "confiance": 0.87,
-        "action_proposee": "patch_resources",
-        "risque": "faible",
-    }
+    diagnosis = diagnostiquer_avec_llm(state["alert"], state.get("context", {}))
     return {
         "diagnosis": diagnosis,
-        "timeline": _log(state, f"Diagnostic : {diagnosis['cause_probable']} "
-                                f"(confiance {diagnosis['confiance']:.0%})"),
+        "timeline": _log(
+            state,
+            f"Diagnostic LLM : {diagnosis['cause_probable']} "
+            f"(confiance {diagnosis['confiance']:.0%}, action {diagnosis['action_proposee']})",
+        ),
     }
-
 
 def decider(state: AgentState) -> dict:
     # STUB simple : on applique le niveau d'autonomie choisi.

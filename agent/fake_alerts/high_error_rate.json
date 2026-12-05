@@ -1,0 +1,30 @@
+{
+  "alert": {
+    "name": "HighErrorRate",
+    "severity": "critical",
+    "fired_at": "2026-12-05T11:15:30Z",
+    "labels": { "namespace": "default", "deployment": "skypulse", "pod": "skypulse-6c8d7f5b9-m4q7r" }
+  },
+  "context": {
+    "metrics": {
+      "memory_usage_mb": 210,
+      "memory_limit_mb": 512,
+      "cpu_usage_percent": 30,
+      "error_rate_5xx": 0.46,
+      "latency_p95_ms": 350,
+      "restart_count": 0
+    },
+    "logs": [
+      "INFO  model loaded: skypulse-model v2.1.0",
+      "ERROR prediction failed: expected 12 features, got 14",
+      "ERROR prediction failed: expected 12 features, got 14",
+      "ERROR 500 Internal Server Error on /predict"
+    ],
+    "describe": "Image: skypulse:v2.1.0, State: Running, Ready: True, Restart Count: 0",
+    "events": [
+      "Normal ScalingReplicaSet: Scaled up replica set skypulse-6c8d7f5b9 to 2",
+      "Normal Pulled: Successfully pulled image skypulse:v2.1.0",
+      "Normal ScalingReplicaSet: Scaled down replica set skypulse-5b7c9d8f4 to 0"
+    ]
+  }
+}
