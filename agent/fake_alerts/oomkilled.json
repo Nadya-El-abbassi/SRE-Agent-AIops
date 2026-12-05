@@ -1,0 +1,28 @@
+{
+  "alert": {
+    "name": "PodOOMKilled",
+    "severity": "critical",
+    "fired_at": "2026-12-05T10:42:10Z",
+    "labels": { "namespace": "default", "deployment": "skypulse", "pod": "skypulse-7d9f8b6c4-x2k9p" }
+  },
+  "context": {
+    "metrics": {
+      "memory_usage_mb": 498,
+      "memory_limit_mb": 512,
+      "cpu_usage_percent": 35,
+      "error_rate_5xx": 0.12,
+      "latency_p95_ms": 1800,
+      "restart_count": 4
+    },
+    "logs": [
+      "INFO  prediction request received",
+      "WARN  memory usage above 90%",
+      "ERROR worker killed by signal 9"
+    ],
+    "describe": "Last State: Terminated, Reason: OOMKilled, Exit Code: 137",
+    "events": [
+      "Warning BackOff: Back-off restarting failed container",
+      "Normal Killing: Container skypulse failed liveness probe"
+    ]
+  }
+}
