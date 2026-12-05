@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from .state import AgentState
 from .llm import diagnostiquer_avec_llm
 from .actions import risque_de, construire_commande, SEUIL_CONFIANCE_AUTO
+from .audit import ecrire_audit
 
 
 def _log(state: AgentState, message: str) -> list[str]:
@@ -122,4 +123,5 @@ def rapport(state: AgentState) -> dict:
         "## Chronologie",
         *state.get("timeline", []),
     ]
+    ecrire_audit(state)
     return {"report": "\n".join(lignes)}
