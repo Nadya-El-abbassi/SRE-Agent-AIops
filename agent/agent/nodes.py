@@ -79,11 +79,17 @@ def verifier(state: AgentState) -> dict:
 
 
 def rapport(state: AgentState) -> dict:
+    diag = state["diagnosis"]
+    if "action_result" in state:
+        action = state["action_result"]
+    else:
+        action = f"Suggestion seule : {diag['action_proposee']} (non exécutée)"
+
     lignes = [
         f"# Rapport d'incident : {state['alert']['name']}",
-        f"- Cause probable : {state['diagnosis']['cause_probable']}",
-        f"- Confiance : {state['diagnosis']['confiance']:.0%}",
-        f"- Action : {state.get('action_result', 'aucune')}",
+        f"- Cause probable : {diag['cause_probable']}",
+        f"- Confiance : {diag['confiance']:.0%}",
+        f"- Action : {action}",
         "",
         "## Chronologie",
         *state.get("timeline", []),
