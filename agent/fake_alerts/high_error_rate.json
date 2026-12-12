@@ -3,7 +3,12 @@
     "name": "HighErrorRate",
     "severity": "critical",
     "fired_at": "2026-12-05T11:15:30Z",
-    "labels": { "namespace": "default", "deployment": "skypulse", "pod": "skypulse-6c8d7f5b9-m4q7r" }
+    "labels": {
+      "namespace": "default",
+      "deployment": "skypulse",
+      "pod": "skypulse-6c8d7f5b9-m4q7r"
+    },
+    "fault_started_at": "2026-12-05T11:14:30Z"
   },
   "context": {
     "metrics": {

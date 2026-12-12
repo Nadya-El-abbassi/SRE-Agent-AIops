@@ -26,3 +26,8 @@ class AgentState(TypedDict, total=False):
     validation: Literal["accordee", "refusee"]
     # Chronologie pour le rapport d'incident
     timeline: list[str]
+    received_at: float
+    diagnosed_at: float
+    resolved_at: float
+    human_wait_s: float
+    metrics: dict

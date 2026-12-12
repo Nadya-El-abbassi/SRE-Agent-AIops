@@ -19,6 +19,7 @@ def ecrire_audit(state: dict) -> None:
         "validation": state.get("validation"),
         "operateur": getpass.getuser() if state.get("validation") else None,
         "action": state.get("action_result"),
+        "metriques": state.get("metriques"),
     }
     with AUDIT_FILE.open("a", encoding="utf-8") as f:
         f.write(json.dumps(entree, ensure_ascii=False) + "\n")

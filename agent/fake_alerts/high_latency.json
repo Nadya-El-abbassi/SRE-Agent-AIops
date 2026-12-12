@@ -3,7 +3,12 @@
     "name": "HighLatencyP95",
     "severity": "warning",
     "fired_at": "2026-12-05T12:05:00Z",
-    "labels": { "namespace": "default", "deployment": "skypulse", "pod": "skypulse-7d9f8b6c4-k8n2w" }
+    "labels": {
+      "namespace": "default",
+      "deployment": "skypulse",
+      "pod": "skypulse-7d9f8b6c4-k8n2w"
+    },
+    "fault_started_at": "2026-12-05T12:03:30Z"
   },
   "context": {
     "metrics": {

@@ -3,6 +3,8 @@ from .state import AgentState
 from .llm import diagnostiquer_avec_llm
 from .actions import risque_de, construire_commande, SEUIL_CONFIANCE_AUTO
 from .audit import ecrire_audit
+import time
+from .metrics import calculer_metriques, formater
 
 
 def _log(state: AgentState, message: str) -> list[str]:
@@ -35,6 +37,7 @@ def diagnostiquer(state: AgentState) -> dict:
             f"Diagnostic LLM : {diagnosis['cause_probable']} "
             f"(confiance {diagnosis['confiance']:.0%}, action {diagnosis['action_proposee']})",
         ),
+        "diagnosed_at": time.time(),
     }
 
 def decider(state: AgentState) -> dict:
@@ -74,21 +77,23 @@ def attendre_validation(state: AgentState) -> dict:
     print(f"Action    : {action} (risque {diag['risque']})")
     print(f"Commande  : {commande}")
 
+    debut = time.time()
     try:
         reponse = input("Approuver cette action ? [o/N] : ").strip().lower()
     except EOFError:
         reponse = ""          # pas de terminal interactif : on refuse par prudence
+    attente = time.time() - debut
 
-    if reponse in ("o", "oui", "y", "yes"):
-        return {
-            "validation": "accordee",
-            "timeline": _log(state, "Validation humaine : ACCORDÉE"),
-        }
+    accordee = reponse in ("o", "oui", "y", "yes")
     return {
-        "validation": "refusee",
-        "timeline": _log(state, "Validation humaine : REFUSÉE"),
+        "validation": "accordee" if accordee else "refusee",
+        "human_wait_s": attente,
+        "timeline": _log(
+            state,
+            f"Validation humaine : {'ACCORDÉE' if accordee else 'REFUSÉE'} "
+            f"(après {attente:.1f} s)",
+        ),
     }
-
 def executer(state: AgentState) -> dict:
     action = state["diagnosis"]["action_proposee"]
     commande = construire_commande(action, state["alert"], dry_run=True)
@@ -102,6 +107,7 @@ def verifier(state: AgentState) -> dict:
     return {
         "verified": True,
         "timeline": _log(state, "Retour à la normale vérifié (stub)"),
+        "resolved_at": time.time(),
     }
 
 
@@ -114,14 +120,25 @@ def rapport(state: AgentState) -> dict:
     else:
         action = f"Suggestion seule : {diag['action_proposee']} (non exécutée)"
 
+    m = calculer_metriques(state)
+
     lignes = [
         f"# Rapport d'incident : {state['alert']['name']}",
         f"- Cause probable : {diag['cause_probable']}",
         f"- Confiance : {diag['confiance']:.0%}",
         f"- Action : {action}",
         "",
+        "## Métriques",
+        f"- MTTD (panne → alerte) : {formater(m['mttd_s'])}",
+        f"- Temps de diagnostic de l'agent : {formater(m['temps_diagnostic_s'])}",
+        f"- Attente humaine : {formater(m['attente_humaine_s'])}",
+        f"- Temps de traitement total : {formater(m['temps_traitement_s'])}",
+        f"- MTTR (panne → résolution) : {formater(m['mttr_s'])}",
+        f"- Résolu : {'oui' if m['resolu'] else 'non'}",
+        "",
         "## Chronologie",
         *state.get("timeline", []),
     ]
-    ecrire_audit(state)
-    return {"report": "\n".join(lignes)}
+
+    ecrire_audit({**state, "metriques": m})
+    return {"report": "\n".join(lignes), "metrics": m}

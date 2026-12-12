@@ -3,7 +3,12 @@
     "name": "PodOOMKilled",
     "severity": "critical",
     "fired_at": "2026-12-05T10:42:10Z",
-    "labels": { "namespace": "default", "deployment": "skypulse", "pod": "skypulse-7d9f8b6c4-x2k9p" }
+    "labels": {
+      "namespace": "default",
+      "deployment": "skypulse",
+      "pod": "skypulse-7d9f8b6c4-x2k9p"
+    },
+    "fault_started_at": "2026-12-05T10:41:25Z"
   },
   "context": {
     "metrics": {

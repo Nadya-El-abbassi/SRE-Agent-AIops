@@ -1,6 +1,7 @@
 import json
 import sys
 from pathlib import Path
+import time
 
 from agent.graph import build_graph
 
@@ -17,6 +18,8 @@ def main():
         "context": data["context"],
         "autonomy_level": niveau,
         "timeline": [],
+        "received_at": time.time(),
+        
     }
 
     graphe = build_graph()
