@@ -26,6 +26,7 @@ def main():
     resultat = graphe.invoke(etat_initial)
 
     print(resultat["report"])
+    print(f"\nRapport sauvegardé : {resultat['report_path']}")
 
 
 if __name__ == "__main__":

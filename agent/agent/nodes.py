@@ -5,6 +5,7 @@ from .actions import risque_de, construire_commande, SEUIL_CONFIANCE_AUTO
 from .audit import ecrire_audit
 import time
 from .metrics import calculer_metriques, formater
+from .reporting import sauver_rapport
 
 
 def _log(state: AgentState, message: str) -> list[str]:
@@ -113,6 +114,8 @@ def verifier(state: AgentState) -> dict:
 
 def rapport(state: AgentState) -> dict:
     diag = state["diagnosis"]
+    alert = state["alert"]
+
     if state.get("validation") == "refusee":
         action = f"Refusée par l'opérateur : {diag['action_proposee']} non exécutée"
     elif "action_result" in state:
@@ -123,10 +126,21 @@ def rapport(state: AgentState) -> dict:
     m = calculer_metriques(state)
 
     lignes = [
-        f"# Rapport d'incident : {state['alert']['name']}",
+        f"# Rapport d'incident : {alert['name']}",
+        "",
+        "## Résumé",
+        f"- Gravité : {alert.get('severity', 'inconnue')}",
+        f"- Pod : {alert.get('labels', {}).get('pod', 'inconnu')}",
+        f"- Niveau d'autonomie : {state.get('autonomy_level')}",
+        f"- Décision : {state.get('decision')}",
+        "",
+        "## Cause racine",
         f"- Cause probable : {diag['cause_probable']}",
         f"- Confiance : {diag['confiance']:.0%}",
-        f"- Action : {action}",
+        f"- Risque de l'action (catalogue) : {diag['risque']}",
+        "",
+        "## Action",
+        f"- {action}",
         "",
         "## Métriques",
         f"- MTTD (panne → alerte) : {formater(m['mttd_s'])}",
@@ -137,8 +151,10 @@ def rapport(state: AgentState) -> dict:
         f"- Résolu : {'oui' if m['resolu'] else 'non'}",
         "",
         "## Chronologie",
-        *state.get("timeline", []),
+        *[f"- {ligne}" for ligne in state.get("timeline", [])],
     ]
+    texte = "\n".join(lignes)
 
+    chemin = sauver_rapport(texte, alert)
     ecrire_audit({**state, "metriques": m})
-    return {"report": "\n".join(lignes), "metrics": m}
+    return {"report": texte, "metrics": m, "report_path": str(chemin)}

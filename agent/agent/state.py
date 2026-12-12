@@ -31,3 +31,4 @@ class AgentState(TypedDict, total=False):
     resolved_at: float
     human_wait_s: float
     metrics: dict
+    report_path: str
