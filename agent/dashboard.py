@@ -72,4 +72,37 @@ col4.metric("MTTR moyen", "n/a" if pd.isna(mttr_moyen) else f"{mttr_moyen:.1f} s
 st.subheader("Incidents et décisions de l'agent")
 st.dataframe(df, use_container_width=True, hide_index=True)
 
-st.caption(f"Source : {AUDIT_FILE}")
+# --- Graphiques ---
+st.subheader("Analyse")
+g1, g2 = st.columns(2)
+
+with g1:
+    st.markdown("**Temps moyen par niveau d'autonomie (s)**")
+    resolus = df[df["Résolu"] == True]
+    if resolus.empty:
+        st.info("Aucun incident résolu pour le moment.")
+    else:
+        moyennes = resolus.groupby("Autonomie")[
+            ["MTTR (s)", "Attente humaine (s)"]
+        ].mean().round(1)
+        st.bar_chart(moyennes)
+        st.caption("Nombre d'incidents résolus par niveau : "
+                   + ", ".join(f"{k} = {v}" for k, v in
+                               resolus["Autonomie"].value_counts().items()))
+
+with g2:
+    st.markdown("**Décisions de l'agent**")
+    st.bar_chart(df["Décision"].value_counts())
+
+# --- Lecteur de rapport ---
+st.subheader("Rapport d'un incident")
+REPORTS_DIR = Path(__file__).parent / "reports"
+fichiers = sorted(REPORTS_DIR.glob("*.md"), reverse=True) if REPORTS_DIR.exists() else []
+
+if not fichiers:
+    st.info("Aucun rapport sauvegardé. Lance l'agent pour en générer un.")
+else:
+    choix = st.selectbox("Choisir un rapport", fichiers, format_func=lambda p: p.name)
+    st.markdown(choix.read_text(encoding="utf-8"))
+
+st.caption(f"Sources : {AUDIT_FILE} et {REPORTS_DIR}")
