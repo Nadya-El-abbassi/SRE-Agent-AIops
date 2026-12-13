@@ -1,31 +1,63 @@
-name: CI                                  # nom affiché sur GitHub
+name: CI
 
-on:                                       # QUAND lancer le robot
-  pull_request:                           #   à chaque Pull Request
+on:
+  pull_request:
   push:
-    branches: [main]                      #   et à chaque ajout dans main
+    branches: [main]
 
 jobs:
-  service:                                # un job appelé "service"
-    name: Service (lint + tests)          # nom affiché dans l'onglet Checks
-    runs-on: ubuntu-latest                # machine Linux prêtée par GitHub
+  service:
+    name: Service (lint + tests)
+    runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: service        # toutes les commandes se lancent dans service/
+        working-directory: service
     steps:
-      - uses: actions/checkout@v4         # 1. copie ton code sur la machine
+      - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5     # 2. installe Python 3.14 (comme sur ton PC)
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
-          cache: pip                      #    garde les bibliothèques en mémoire
-          cache-dependency-path: service/requirements*.txt   # pour les runs suivants
+          cache: pip
+          cache-dependency-path: service/requirements*.txt
 
-      - name: Installer les dépendances   # 3. comme ton pip install
+      - name: Installer les dépendances
         run: pip install -r requirements.txt -r requirements-dev.txt
 
-      - name: Lint (ruff)                 # 4. vérifie le style du code
+      - name: Lint (ruff)
         run: ruff check api tests
 
-      - name: Tests (pytest)              # 5. lance tes 3 tests
+      - name: Tests (pytest)
         run: python -m pytest -q
+
+  image:
+    name: Image Docker (build + publication)
+    needs: service                       # seulement si les tests sont verts
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write                    # droit de publier sur GHCR
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Connexion à GHCR (seulement sur main)
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Construire (et publier sur main)
+        uses: docker/build-push-action@v6
+        with:
+          context: service
+          push: ${{ github.event_name == 'push' }}
+          tags: |
+            ghcr.io/nadya-el-abbassi/sre-agent-aiops/service:${{ github.sha }}
+            ghcr.io/nadya-el-abbassi/sre-agent-aiops/service:latest
+          labels: org.opencontainers.image.source=https://github.com/Nadya-El-abbassi/SRE-Agent-AIops
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

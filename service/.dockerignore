@@ -1,0 +1,11 @@
+# Le contexte Docker ne garde que le nécessaire (les données font 590 Mo)
+data/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+tests/
+entrainement.ipynb
+requirements-dev.txt
+*.md
