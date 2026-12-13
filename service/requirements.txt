@@ -2,7 +2,6 @@ pandas
 numpy
 scikit-learn==1.9.1
 joblib
-jupyter
 fastapi
 uvicorn
 prometheus-client

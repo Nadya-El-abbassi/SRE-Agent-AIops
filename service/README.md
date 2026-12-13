@@ -34,3 +34,10 @@ Documentation interactive : http://127.0.0.1:8000/docs
 Placer `flights.csv` dans `service/data/`, puis :
 
     jupyter nbconvert --to notebook --execute --inplace entrainement.ipynb
+## Docker
+
+    docker build -t skypulse-api:dev service
+    docker run --rm -p 8002:8000 skypulse-api:dev
+
+Image publiée automatiquement à chaque fusion dans main :
+`ghcr.io/nadya-el-abbassi/sre-agent-aiops/service:<commit>` et `:latest`.
