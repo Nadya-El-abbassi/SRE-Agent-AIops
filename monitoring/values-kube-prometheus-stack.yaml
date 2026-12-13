@@ -1,0 +1,38 @@
+# Réglages de kube-prometheus-stack (Prometheus, Alertmanager, Grafana) pour Minikube
+prometheus:
+  prometheusSpec:
+    scrapeInterval: 15s          # lecture de /metrics toutes les 15 s
+    evaluationInterval: 15s      # évaluation des règles d'alerte toutes les 15 s (MTTD plus court)
+    retention: 2d                # on garde 2 jours d'historique
+    # lire tous les ServiceMonitor et PrometheusRule du cluster, même sans étiquette spéciale
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests:
+        cpu: 200m
+        memory: 512Mi
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+
+grafana:
+  adminPassword: admin           # mot de passe de démonstration, cluster local uniquement
+  sidecar:
+    dashboards:
+      enabled: true
+      searchNamespace: ALL       # charge les tableaux de bord déposés dans n'importe quel namespace
+
+# Minikube n'expose pas ces composants : on les ignore pour éviter de fausses alertes
+kubeEtcd:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
