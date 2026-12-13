@@ -1,0 +1,16 @@
+# ServiceMonitor : dit à Prometheus de lire /metrics sur le Service skypulse-api
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: skypulse-api
+  namespace: sre-demo
+  labels:
+    app: skypulse-api
+spec:
+  selector:
+    matchLabels:
+      app: skypulse-api          # le Service à surveiller (même étiquette)
+  endpoints:
+    - port: http                 # le port nommé "http" du Service
+      path: /metrics
+      interval: 15s
