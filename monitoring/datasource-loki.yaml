@@ -1,0 +1,17 @@
+# Source de données Loki pour Grafana, chargée grâce à l'étiquette grafana_datasource
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: datasource-loki
+  namespace: monitoring
+  labels:
+    grafana_datasource: "1"
+data:
+  loki.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Loki
+        type: loki
+        uid: loki
+        access: proxy
+        url: http://loki.monitoring.svc:3100

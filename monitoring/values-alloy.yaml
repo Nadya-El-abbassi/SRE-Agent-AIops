@@ -1,0 +1,60 @@
+# Grafana Alloy : lit les logs des Pods de sre-demo et les envoie à Loki
+controller:
+  type: deployment               # un seul collecteur suffit sur Minikube
+  replicas: 1
+alloy:
+  configMap:
+    content: |
+      // 1. Trouver les Pods du namespace sre-demo
+      discovery.kubernetes "pods" {
+        role = "pod"
+        namespaces {
+          names = ["sre-demo"]
+        }
+      }
+
+      // 2. Leur donner des étiquettes lisibles
+      discovery.relabel "pods" {
+        targets = discovery.kubernetes.pods.targets
+
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app"]
+          target_label  = "app"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label  = "container"
+        }
+      }
+
+      // 3. Lire leurs logs via l'API Kubernetes
+      loki.source.kubernetes "pods" {
+        targets    = discovery.relabel.pods.output
+        forward_to = [loki.process.json.receiver]
+      }
+
+      // 4. Extraire le champ « niveau » des logs JSON (INFO / ERROR) pour filtrer facilement
+      loki.process "json" {
+        stage.json {
+          expressions = { niveau = "" }
+        }
+        stage.labels {
+          values = { niveau = "" }
+        }
+        forward_to = [loki.write.local.receiver]
+      }
+
+      // 5. Envoyer à Loki
+      loki.write "local" {
+        endpoint {
+          url = "http://loki.monitoring.svc:3100/loki/api/v1/push"
+        }
+      }
