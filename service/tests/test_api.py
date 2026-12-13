@@ -11,6 +11,12 @@ def test_health():
     assert client.get("/health").json() == {"status": "ok"}
 
 
+def test_ready():
+    r = client.get("/ready")
+    assert r.status_code == 200
+    assert r.json() == {"status": "pret"}
+
+
 def test_predict():
     r = client.post("/predict", json=VOL)
     assert r.status_code == 200
@@ -22,3 +28,11 @@ def test_predict():
 def test_heure_invalide_refusee():
     r = client.post("/predict", json={**VOL, "scheduled_departure": 2500})
     assert r.status_code == 422
+
+
+def test_metrics_compte_les_requetes():
+    client.post("/predict", json=VOL)
+    texte = client.get("/metrics").text
+    assert 'http_requests_total{method="POST",path="/predict",status="200"}' in texte
+    assert "http_request_duration_seconds_bucket" in texte
+    assert "predictions_total" in texte
