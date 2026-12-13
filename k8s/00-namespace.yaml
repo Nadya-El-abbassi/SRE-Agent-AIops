@@ -1,0 +1,7 @@
+# Namespace : le « dossier » du service dans le cluster
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sre-demo
+  labels:
+    projet: sre-agent-aiops
