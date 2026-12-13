@@ -1,0 +1,46 @@
+# Job de trafic : lance load-test/trafic.py (monté depuis le ConfigMap trafic-script)
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: trafic
+  namespace: sre-demo
+  labels:
+    app: trafic
+spec:
+  backoffLimit: 0                  # pas de nouvelle tentative si le script échoue
+  ttlSecondsAfterFinished: 600     # le Job s'efface 10 min après la fin
+  template:
+    metadata:
+      labels:
+        app: trafic
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: trafic
+          image: python:3.14-slim
+          command: ["python", "-u", "/scripts/trafic.py"]
+          env:
+            - name: URL
+              value: http://skypulse-api
+            - name: DUREE_S
+              value: "300"
+            - name: RPS
+              value: "8"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+      volumes:
+        - name: scripts
+          configMap:
+            name: trafic-script
