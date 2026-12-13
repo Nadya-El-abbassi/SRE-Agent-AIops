@@ -1,0 +1,31 @@
+name: CI                                  # nom affiché sur GitHub
+
+on:                                       # QUAND lancer le robot
+  pull_request:                           #   à chaque Pull Request
+  push:
+    branches: [main]                      #   et à chaque ajout dans main
+
+jobs:
+  service:                                # un job appelé "service"
+    name: Service (lint + tests)          # nom affiché dans l'onglet Checks
+    runs-on: ubuntu-latest                # machine Linux prêtée par GitHub
+    defaults:
+      run:
+        working-directory: service        # toutes les commandes se lancent dans service/
+    steps:
+      - uses: actions/checkout@v4         # 1. copie ton code sur la machine
+
+      - uses: actions/setup-python@v5     # 2. installe Python 3.14 (comme sur ton PC)
+        with:
+          python-version: "3.14"
+          cache: pip                      #    garde les bibliothèques en mémoire
+          cache-dependency-path: service/requirements*.txt   # pour les runs suivants
+
+      - name: Installer les dépendances   # 3. comme ton pip install
+        run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Lint (ruff)                 # 4. vérifie le style du code
+        run: ruff check api tests
+
+      - name: Tests (pytest)              # 5. lance tes 3 tests
+        run: python -m pytest -q
