@@ -7,7 +7,7 @@ metadata:
   labels:
     app: skypulse-api
   annotations:
-    kubernetes.io/change-cause: "image b0569cd (PR #5 : image Docker publiée par le CD)"
+    kubernetes.io/change-cause: "image 2e8481a : mode panne disponible, CHAOS_MODE=aucun"
 spec:
   replicas: 2
   revisionHistoryLimit: 5            # garde 5 versions pour pouvoir revenir en arrière
@@ -29,11 +29,14 @@ spec:
         runAsUser: 10001             # l'utilisateur « app » du Dockerfile
       containers:
         - name: api
-          image: ghcr.io/nadya-el-abbassi/sre-agent-aiops/service:b0569cd925ed70a1f16b9cdb63142a2e0fb7769c
+          image: ghcr.io/nadya-el-abbassi/sre-agent-aiops/service:2e8481a72bd3eb20e142e5505e4943c506218fe9
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
               containerPort: 8000
+          env:
+            - name: CHAOS_MODE         # aucun | erreurs | cpu | memoire (voir chaos/injecter.py)
+              value: aucun
           resources:
             requests:                # ce qui est réservé
               cpu: 100m
