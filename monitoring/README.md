@@ -29,3 +29,11 @@ Prometheus : http://127.0.0.1:9090 (pages Targets et Alerts). Grafana : http://1
 | HighLatencyP95 | p95 de /predict au-dessus de 500 ms pendant 1 min | warning |
 | PodRestarting | au moins un redémarrage en 5 min | warning |
 | PodOOMKilled | arrêt récent dû à un manque de mémoire | critical |
+
+## Tableau de bord Grafana
+
+`dashboard-skypulse.yaml` : ConfigMap avec l'étiquette `grafana_dashboard: "1"`, chargé automatiquement par Grafana (dashboard as code).
+
+    kubectl apply -f monitoring/dashboard-skypulse.yaml
+
+11 panneaux : Pods prêts, taux d'erreurs 5xx, latence p95, alertes actives, requêtes par route, mémoire et CPU par Pod (limite 512 Mi), redémarrages, historique des alertes, part des vols prédits en retard.
