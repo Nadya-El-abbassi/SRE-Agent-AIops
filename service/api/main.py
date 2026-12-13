@@ -18,6 +18,7 @@ from fastapi.responses import JSONResponse
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from pydantic import BaseModel, Field
 
+from api import chaos
 from api.features import build_features
 
 MODELS = Path(__file__).resolve().parent.parent / "models"
@@ -104,6 +105,8 @@ def model_info():
 
 @app.post("/predict")
 def predict(vol: Vol):
+    if chaos.appliquer():
+        return JSONResponse({"detail": "erreur interne simulée (chaos)"}, status_code=500)
     X = build_features(pd.DataFrame([vol.model_dump()]))
     retard = float(regression.predict(X)[0])
     proba = float(classification.predict_proba(X)[0, 1])
