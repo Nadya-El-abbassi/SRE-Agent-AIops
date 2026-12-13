@@ -1,0 +1,58 @@
+# Deployment : « je veux 2 Pods de cette image, toujours en bonne santé »
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: skypulse-api
+  namespace: sre-demo
+  labels:
+    app: skypulse-api
+  annotations:
+    kubernetes.io/change-cause: "image b0569cd (PR #5 : image Docker publiée par le CD)"
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5            # garde 5 versions pour pouvoir revenir en arrière
+  selector:
+    matchLabels:
+      app: skypulse-api
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0              # jamais moins de 2 Pods prêts pendant une mise à jour
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: skypulse-api
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001             # l'utilisateur « app » du Dockerfile
+      containers:
+        - name: api
+          image: ghcr.io/nadya-el-abbassi/sre-agent-aiops/service:b0569cd925ed70a1f16b9cdb63142a2e0fb7769c
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          resources:
+            requests:                # ce qui est réservé
+              cpu: 100m
+              memory: 256Mi
+            limits:                  # le maximum ; au-delà de 512 Mi : OOMKilled
+              cpu: 500m
+              memory: 512Mi
+          livenessProbe:             # « es-tu vivant ? » sinon redémarrage
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:            # « es-tu prêt ? » sinon pas de trafic
+            httpGet:
+              path: /ready
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false

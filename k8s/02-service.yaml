@@ -1,0 +1,16 @@
+# Service : une adresse fixe qui répartit le trafic entre les Pods
+apiVersion: v1
+kind: Service
+metadata:
+  name: skypulse-api
+  namespace: sre-demo
+  labels:
+    app: skypulse-api
+spec:
+  type: ClusterIP
+  selector:
+    app: skypulse-api                # envoie le trafic aux Pods qui portent cette étiquette
+  ports:
+    - name: http
+      port: 80                       # port du Service
+      targetPort: http               # port 8000 des Pods
