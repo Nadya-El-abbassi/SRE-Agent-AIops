@@ -1,0 +1,52 @@
+# Identité et droits de l'agent SRE : uniquement ce que son catalogue d'actions exige, dans sre-demo.
+# Source : agent/README.md (scale, rollout restart, rollout undo, set resources) et agent/agent/kube_client.py.
+# Ni suppression, ni création, ni secrets, ni droit sur le cluster ou un autre namespace.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: sre-agent
+  namespace: sre-demo
+automountServiceAccountToken: false   # l'agent tourne hors du cluster : pas de jeton monté dans les Pods
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: sre-agent
+  namespace: sre-demo
+rules:
+  # Diagnostic : kubectl get pods, describe pod, get events
+  - apiGroups: [""]
+    resources: ["pods", "events"]
+    verbs: ["get", "list"]
+  # Diagnostic : kubectl logs (et --previous)
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+  # rollout history / rollout undo : lecture des anciennes versions (ReplicaSets)
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get", "list"]
+  # rollout restart, rollout undo, set resources : modification du seul Deployment skypulse-api
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["skypulse-api"]
+    verbs: ["get", "patch"]
+  # scale : nombre de réplicas du seul Deployment skypulse-api
+  - apiGroups: ["apps"]
+    resources: ["deployments/scale"]
+    resourceNames: ["skypulse-api"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: sre-agent
+  namespace: sre-demo
+subjects:
+  - kind: ServiceAccount
+    name: sre-agent
+    namespace: sre-demo
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: sre-agent
