@@ -4,7 +4,9 @@
   python chaos/injecter.py erreurs    version qui renvoie 30 % d'erreurs   -> HighErrorRate
   python chaos/injecter.py cpu        version qui sature le CPU            -> HighLatencyP95
   python chaos/injecter.py memoire    version avec fuite mémoire           -> PodOOMKilled
+  python chaos/injecter.py derive     trafic de vols très différents       -> DataDrift
   python chaos/injecter.py retablir   réparation manuelle : CHAOS_MODE=aucun
+  python chaos/injecter.py trafic     (re)lance le trafic normal pendant 15 min
 
 Chaque action est ajoutée au journal experiments/incidents.csv avec son heure UTC :
 c'est l'heure de départ qui sert à calculer le MTTD et le MTTR.
@@ -20,17 +22,20 @@ from pathlib import Path
 NAMESPACE = "sre-demo"
 DEPLOIEMENT = "deployment/skypulse-api"
 CONTENEUR = "api"
-JOURNAL = Path(__file__).resolve().parent.parent / "experiments" / "incidents.csv"
+RACINE = Path(__file__).resolve().parent.parent
+JOURNAL = RACINE / "experiments" / "incidents.csv"
+JOB_TRAFIC = RACINE / "load-test" / "job-trafic.yaml"
 ALERTE_ATTENDUE = {"crash": "PodRestarting", "erreurs": "HighErrorRate", "cpu": "HighLatencyP95",
-                   "memoire": "PodOOMKilled", "retablir": ""}
+                   "memoire": "PodOOMKilled", "derive": "DataDrift", "retablir": "", "trafic": ""}
 
 
 def maintenant() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
-def kubectl(*args: str, tolerer: bool = False) -> str:
-    resultat = subprocess.run(["kubectl", "-n", NAMESPACE, *args], capture_output=True, text=True)
+def kubectl(*args: str, tolerer: bool = False, entree: str | None = None) -> str:
+    resultat = subprocess.run(["kubectl", "-n", NAMESPACE, *args], input=entree, capture_output=True,
+                              text=True, encoding="utf-8")
     if resultat.returncode != 0 and not tolerer:
         sys.exit(f"kubectl {' '.join(args)} a échoué :\n{resultat.stderr.strip()}")
     return resultat.stdout.strip()
@@ -68,6 +73,19 @@ def changer_mode(scenario: str, mode: str) -> None:
     noter(scenario, "deploye", f"CHAOS_MODE={mode}")
 
 
+def lancer_trafic(scenario: str, profil: str, duree_s: int = 900) -> None:
+    """Remplace le Job de trafic par un nouveau, avec le profil et la durée voulus."""
+    # le script du Job vient d'un ConfigMap : on le remet à jour à partir de load-test/trafic.py
+    configmap = kubectl("create", "configmap", "trafic-script", f"--from-file={RACINE / 'load-test' / 'trafic.py'}",
+                        "--dry-run=client", "-o", "yaml")
+    kubectl("apply", "-f", "-", entree=configmap)
+    texte = JOB_TRAFIC.read_text(encoding="utf-8")
+    texte = texte.replace('value: "300"', f'value: "{duree_s}"').replace("value: normal", f"value: {profil}")
+    kubectl("delete", "job", "trafic", "--ignore-not-found")
+    noter(scenario, "injection" if scenario == "derive" else "lancement", f"PROFIL={profil} DUREE_S={duree_s}")
+    kubectl("apply", "-f", "-", entree=texte)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Injecte une panne et la note dans le journal.")
     parser.add_argument("scenario", choices=sorted(ALERTE_ATTENDUE))
@@ -76,6 +94,8 @@ def main() -> None:
         crash()
     elif scenario == "retablir":
         changer_mode("retablir", "aucun")
+    elif scenario in ("derive", "trafic"):
+        lancer_trafic(scenario, "derive" if scenario == "derive" else "normal")
     else:
         changer_mode(scenario, scenario)
 

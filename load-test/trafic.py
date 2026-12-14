@@ -4,6 +4,7 @@ Variables d'environnement :
   URL      adresse du service (défaut : http://skypulse-api)
   DUREE_S  durée du test en secondes (défaut : 300)
   RPS      nombre de requêtes par seconde visé (défaut : 8)
+  PROFIL   normal (vols proches de l'entraînement) ou derive (vols de nuit, très longs : dérive des données)
 """
 import json
 import os
@@ -16,6 +17,7 @@ from datetime import UTC, datetime
 URL = os.environ.get("URL", "http://skypulse-api").rstrip("/") + "/predict"
 DUREE_S = int(os.environ.get("DUREE_S", "300"))
 RPS = float(os.environ.get("RPS", "8"))
+PROFIL = os.environ.get("PROFIL", "normal")
 
 # (origine, destination, distance en miles, durée prévue en minutes)
 ROUTES = [
@@ -28,6 +30,17 @@ ROUTES = [
 ]
 COMPAGNIES = ["AA", "DL", "UA", "WN"]
 
+# Profil « derive » : longs courriers de nuit, le week-end, d'autres compagnies (entraînement : 826 ± 611 miles)
+ROUTES_DERIVE = [
+    ("JFK", "SFO", 2586, 385),
+    ("BOS", "LAX", 2611, 375),
+    ("MIA", "SEA", 2724, 400),
+    ("EWR", "SFO", 2565, 380),
+    ("ATL", "LAX", 1946, 280),
+    ("ORD", "HNL", 4243, 540),
+]
+COMPAGNIES_DERIVE = ["B6", "NK", "AS", "VX"]
+
 
 def hhmm_plus(hhmm, minutes):
     """Ajoute des minutes à une heure au format HHMM (ex. 1730 + 375 -> 2345)."""
@@ -36,13 +49,19 @@ def hhmm_plus(hhmm, minutes):
 
 
 def vol_aleatoire():
-    origine, destination, distance, duree = random.choice(ROUTES)
-    depart = random.randint(6, 21) * 100 + random.choice([0, 15, 30, 45])
+    if PROFIL == "derive":
+        origine, destination, distance, duree = random.choice(ROUTES_DERIVE)
+        heure = random.choice([22, 23, 0, 1, 2, 3, 4, 5])
+        compagnie, jour = random.choice(COMPAGNIES_DERIVE), random.randint(6, 7)
+    else:
+        origine, destination, distance, duree = random.choice(ROUTES)
+        heure, compagnie, jour = random.randint(6, 21), random.choice(COMPAGNIES), random.randint(1, 7)
+    depart = heure * 100 + random.choice([0, 15, 30, 45])
     return {
-        "airline": random.choice(COMPAGNIES),
+        "airline": compagnie,
         "origin_airport": origine,
         "destination_airport": destination,
-        "day_of_week": random.randint(1, 7),
+        "day_of_week": jour,
         "scheduled_departure": depart,
         "scheduled_arrival": hhmm_plus(depart, duree),
         "scheduled_time": duree,
@@ -68,7 +87,7 @@ def log(**champs):
 
 
 def main():
-    log(message="debut", url=URL, duree_s=DUREE_S, rps=RPS)
+    log(message="debut", url=URL, duree_s=DUREE_S, rps=RPS, profil=PROFIL)
     codes = {}
     fin = time.monotonic() + DUREE_S
     prochain_bilan = time.monotonic() + 30

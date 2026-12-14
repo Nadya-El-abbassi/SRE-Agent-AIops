@@ -36,3 +36,8 @@ def test_metrics_compte_les_requetes():
     assert 'http_requests_total{method="POST",path="/predict",status="200"}' in texte
     assert "http_request_duration_seconds_bucket" in texte
     assert "predictions_total" in texte
+
+def test_derive_mesuree_et_journalisee(caplog):
+    client.post("/predict", json=VOL)
+    assert "vol_distance_miles_bucket" in client.get("/metrics").text
+    assert '"message": "prediction"' in caplog.text and '"distance": 2475.0' in caplog.text
