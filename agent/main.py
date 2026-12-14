@@ -22,9 +22,17 @@ def alerte_reelle():
 
 
 def main():
-    # Usage : python main.py <fichier_alerte.json | prometheus> [niveau_autonomie]
-    source = sys.argv[1] if len(sys.argv) > 1 else "fake_alerts/oomkilled.json"
-    niveau = sys.argv[2] if len(sys.argv) > 2 else "validation"
+    # Usage : python main.py <fichier_alerte.json | prometheus> [niveau] [--reel]
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    reel = "--reel" in sys.argv[1:]
+    source = args[0] if len(args) > 0 else "fake_alerts/oomkilled.json"
+    niveau = args[1] if len(args) > 1 else "validation"
+
+    if reel:
+        if source == "prometheus":
+            print("⚠ MODE RÉEL : les actions approuvées seront exécutées sur le cluster.")
+        else:
+            print("Le drapeau --reel est ignoré avec un fichier simulé : rien ne sera lancé.")
 
     if source == "prometheus":
         try:
@@ -41,7 +49,8 @@ def main():
         data = json.loads(Path(source).read_text(encoding="utf-8"))
         etat = {"alert": data["alert"], "context": data["context"], "collect_mode": "fake"}
 
-    etat.update(autonomy_level=niveau, timeline=[], received_at=time.time())
+    etat.update(autonomy_level=niveau, timeline=[], received_at=time.time(),
+                execution_mode="reel" if reel else "dry-run")
 
     resultat = build_graph().invoke(etat)
     print(resultat["report"])

@@ -12,7 +12,8 @@ def ecrire_audit(state: dict) -> None:
     entree = {
         "horodatage": datetime.now(timezone.utc).isoformat(),
         "alerte": state["alert"]["name"],
-        "pod": state["alert"].get("labels", {}).get("pod"),
+        "pod": state["alert"].get("labels", {}).get("pod")
+            or (state.get("context") or {}).get("pod_examine"),
         "niveau_autonomie": state.get("autonomy_level"),
         "diagnostic": state.get("diagnosis"),
         "decision": state.get("decision"),
@@ -20,6 +21,7 @@ def ecrire_audit(state: dict) -> None:
         "operateur": getpass.getuser() if state.get("validation") else None,
         "action": state.get("action_result"),
         "metriques": state.get("metriques"),
+        "mode_execution": state.get("mode_execution"),
     }
     with AUDIT_FILE.open("a", encoding="utf-8") as f:
         f.write(json.dumps(entree, ensure_ascii=False) + "\n")

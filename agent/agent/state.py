@@ -33,3 +33,5 @@ class AgentState(TypedDict, total=False):
     metrics: dict
     report_path: str
     collect_mode: Literal["fake", "reel"]
+    execution_mode: Literal["dry-run", "reel"]
+    action_ok: bool
