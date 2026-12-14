@@ -29,6 +29,8 @@ spec:
               value: "300"
             - name: RPS
               value: "8"
+            - name: PROFIL             # normal | derive
+              value: normal
           resources:
             requests:
               cpu: 50m

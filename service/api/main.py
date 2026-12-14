@@ -47,6 +47,9 @@ REQUETES = Counter("http_requests_total", "Nombre de requêtes HTTP", ["method",
 LATENCE = Histogram("http_request_duration_seconds", "Durée des requêtes HTTP (secondes)", ["method", "path"],
                     buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5))
 PREDICTIONS = Counter("predictions_total", "Nombre de prédictions renvoyées", ["en_retard"])
+# Distribution d'une entrée du modèle : si elle s'éloigne de l'entraînement (826 ± 611 miles), il y a dérive
+DISTANCE = Histogram("vol_distance_miles", "Distance des vols reçus par /predict (miles)",
+                     buckets=(250, 500, 750, 1000, 1500, 2000, 2500, 3000, 5000))
 
 
 @app.middleware("http")
@@ -112,6 +115,9 @@ def predict(vol: Vol):
     proba = float(classification.predict_proba(X)[0, 1])
     en_retard = proba >= 0.5
     PREDICTIONS.labels(str(en_retard).lower()).inc()
+    DISTANCE.observe(vol.distance)
+    # Entrées + sortie du modèle : Loki les garde, le rapport Evidently les compare à l'entraînement
+    log_json("INFO", "prediction", **vol.model_dump(), probabilite=round(proba, 3), en_retard=en_retard)
     return {
         "retard_predit_min": round(min(max(retard, 0), 300), 1),
         "probabilite_retard_15min": round(proba, 3),

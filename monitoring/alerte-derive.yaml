@@ -1,0 +1,23 @@
+# Alerte de dérive des données : la distance moyenne des vols reçus s'éloigne de l'entraînement.
+# Référence (StandardScaler du modèle) : 826 ± 611 miles. Seuil = moyenne + 1 écart-type ≈ 1450 miles.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: skypulse-derive
+  namespace: sre-demo
+spec:
+  groups:
+    - name: skypulse-derive
+      rules:
+        - alert: DataDrift
+          expr: |
+            sum(rate(vol_distance_miles_sum{namespace="sre-demo"}[5m]))
+              / sum(rate(vol_distance_miles_count{namespace="sre-demo"}[5m])) > 1450
+          for: 2m
+          labels:
+            severity: warning
+            service: skypulse-api
+          annotations:
+            summary: "Dérive des données d'entrée de /predict"
+            description: "Distance moyenne des vols reçus : {{ $value | printf \"%.0f\" }} miles (entraînement : 826 ± 611)."
+            action_suggeree: "Ne pas redémarrer ni annuler le déploiement : produire le rapport Evidently et prévenir l'équipe ML (réentraînement)."
