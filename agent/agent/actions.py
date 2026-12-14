@@ -13,6 +13,11 @@ ACTIONS = {
         "risque": "faible",
         "reversible": True,
         "commande": "kubectl rollout restart deployment/{dep} -n {ns}",
+        "commande_dry_run": (
+            "kubectl patch deployment/{dep} -n {ns} --dry-run=server "
+            "-p '{{\"spec\":{{\"template\":{{\"metadata\":{{\"annotations\":"
+            "{{\"restartedAt\":\"dry-run\"}}}}}}}}}}'"
+        ),
     },
     "rollback": {
         "description": "Revenir à la version précédente",
@@ -42,9 +47,13 @@ def construire_commande(action: str, alert: dict, dry_run: bool = True) -> str:
     """Construit la commande kubectl. Refuse toute action hors catalogue."""
     if action not in ACTIONS:
         raise ValueError(f"Action non autorisée : {action}")
-    labels = alert.get("labels", {})
-    cmd = ACTIONS[action]["commande"].format(
+    entree = ACTIONS[action]
+    modele = entree["commande_dry_run"] if dry_run and "commande_dry_run" in entree \
+        else entree["commande"]
+    cmd = modele.format(
         dep=os.getenv("SRE_DEPLOYMENT", "skypulse-api"),
         ns=os.getenv("SRE_NAMESPACE", "sre-demo"),
     )
-    return cmd + (" --dry-run=server" if dry_run else "")
+    if dry_run and "commande_dry_run" not in entree:
+        cmd += " --dry-run=server"
+    return cmd

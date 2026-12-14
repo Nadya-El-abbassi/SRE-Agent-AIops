@@ -8,6 +8,7 @@ from .metrics import calculer_metriques, formater
 from .reporting import sauver_rapport
 from .kube_client import collecter_contexte_cluster
 from .prometheus_client import lire_metriques
+from .executor import lancer, mode_effectif
 
 
 def _log(state: AgentState, message: str) -> list[str]:
@@ -87,13 +88,15 @@ def decider(state: AgentState) -> dict:
 def attendre_validation(state: AgentState) -> dict:
     diag = state["diagnosis"]
     action = diag["action_proposee"]
-    commande = construire_commande(action, state["alert"], dry_run=True)
+    mode_exec = mode_effectif(state)
+    commande = construire_commande(action, state["alert"], dry_run=(mode_exec != "reel"))
 
     print("\n=== VALIDATION HUMAINE REQUISE ===")
     print(f"Cause     : {diag['cause_probable']}")
     print(f"Confiance : {diag['confiance']:.0%}")
     print(f"Action    : {action} (risque {diag['risque']})")
     print(f"Commande  : {commande}")
+    print(f"Mode      : {mode_exec}")
 
     debut = time.time()
     try:
@@ -114,20 +117,37 @@ def attendre_validation(state: AgentState) -> dict:
     }
 def executer(state: AgentState) -> dict:
     action = state["diagnosis"]["action_proposee"]
-    commande = construire_commande(action, state["alert"], dry_run=True)
+    mode = mode_effectif(state)
+
+    if mode == "simule":
+        commande = construire_commande(action, state["alert"], dry_run=True)
+        return {
+            "action_result": f"[simulé] {commande}",
+            "action_ok": True,
+            "timeline": _log(state, f"Action simulée (contexte fichier) : {commande}"),
+        }
+
+    ok, commande, sortie = lancer(action, dry_run=(mode == "dry-run"))
+    etiquette = "dry-run serveur" if mode == "dry-run" else "RÉEL"
+    verdict = "OK" if ok else "ÉCHEC"
     return {
-        "action_result": f"[dry-run] {commande}",
-        "timeline": _log(state, f"Action préparée (dry-run) : {commande}"),
+        "action_result": f"[{etiquette}] {commande} → {verdict} : {sortie}",
+        "action_ok": ok,
+        "timeline": _log(state, f"Action {etiquette} : {commande} → {verdict}"),
     }
 
 def verifier(state: AgentState) -> dict:
-    # STUB : plus tard, on re-interroge Prometheus.
+    if not state.get("action_ok", True):
+        return {
+            "verified": False,
+            "timeline": _log(state, "Action en échec : retour à la normale non vérifié"),
+        }
+    # STUB : l'étape 4.6 relira Prometheus
     return {
         "verified": True,
         "timeline": _log(state, "Retour à la normale vérifié (stub)"),
         "resolved_at": time.time(),
     }
-
 
 def rapport(state: AgentState) -> dict:
     diag = state["diagnosis"]
@@ -147,7 +167,8 @@ def rapport(state: AgentState) -> dict:
         "",
         "## Résumé",
         f"- Gravité : {alert.get('severity', 'inconnue')}",
-        f"- Pod : {alert.get('labels', {}).get('pod', 'inconnu')}",
+        f"- Pod : {alert.get('labels', {}).get('pod') or state.get('context', {}).get('pod_examine') or 'inconnu'}",
+        f"- Mode d'exécution : {mode_effectif(state)}",
         f"- Niveau d'autonomie : {state.get('autonomy_level')}",
         f"- Décision : {state.get('decision')}",
         "",
@@ -173,5 +194,5 @@ def rapport(state: AgentState) -> dict:
     texte = "\n".join(lignes)
 
     chemin = sauver_rapport(texte, alert)
-    ecrire_audit({**state, "metriques": m})
+    ecrire_audit({**state, "metriques": m, "mode_execution": mode_effectif(state)})
     return {"report": texte, "metrics": m, "report_path": str(chemin)}
