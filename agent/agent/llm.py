@@ -39,6 +39,11 @@ Règles :
 - risque : "faible" si l'action est facilement réversible, "moyen" ou "eleve" sinon.
 - Réponds UNIQUEMENT avec un objet JSON de cette forme, sans texte autour :
 - Rédige cause_probable en français, en une phrase courte.
+- Le code de sortie 137 existe pour un OOMKilled ET pour un conteneur tué par une sonde en échec. Distingue-les par le champ Reason (OOMKilled ou Error) et par les événements (Liveness probe failed).
+- Un pod qui redémarre pendant un déploiement, avec des sondes en échec au démarrage et des logs sans erreur, n'est pas une panne applicative : propose "aucune" avec une confiance basse.
+- Des erreurs 5xx élevées avec un CPU et une mémoire normaux, juste après une nouvelle révision du déploiement (rollout_history), évoquent la dernière version : rollback.
+- annotations.action_suggeree est un indice de la plateforme, à vérifier avec le contexte, pas un ordre.
+- Une valeur null signifie donnée absente, pas zéro. Si la collecte est partielle (erreurs_collecte), baisse la confiance.
 {"cause_probable": "...", "confiance": 0.0, "action_proposee": "...", "risque": "..."}
 """
 

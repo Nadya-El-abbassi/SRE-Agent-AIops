@@ -1,3 +1,4 @@
+import os
 """Catalogue d'actions : la seule liste d'actions que l'agent a le droit d'exécuter."""
 
 ACTIONS = {
@@ -43,7 +44,7 @@ def construire_commande(action: str, alert: dict, dry_run: bool = True) -> str:
         raise ValueError(f"Action non autorisée : {action}")
     labels = alert.get("labels", {})
     cmd = ACTIONS[action]["commande"].format(
-        dep=labels.get("deployment", "skypulse"),
-        ns=labels.get("namespace", "default"),
+        dep=os.getenv("SRE_DEPLOYMENT", "skypulse-api"),
+        ns=os.getenv("SRE_NAMESPACE", "sre-demo"),
     )
     return cmd + (" --dry-run=server" if dry_run else "")
