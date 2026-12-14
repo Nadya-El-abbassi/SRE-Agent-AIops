@@ -7,7 +7,7 @@ metadata:
   labels:
     app: skypulse-api
   annotations:
-    kubernetes.io/change-cause: "image 2e8481a : CHAOS_MODE=aucun, CHAOS_CPU_S=0.6 versionne"
+    kubernetes.io/change-cause: "image d7a35be : signal de derive (vol_distance_miles)"
 spec:
   replicas: 2
   revisionHistoryLimit: 5            # garde 5 versions pour pouvoir revenir en arrière
@@ -29,7 +29,7 @@ spec:
         runAsUser: 10001             # l'utilisateur « app » du Dockerfile
       containers:
         - name: api
-          image: ghcr.io/nadya-el-abbassi/sre-agent-aiops/service:2e8481a72bd3eb20e142e5505e4943c506218fe9
+          image: ghcr.io/nadya-el-abbassi/sre-agent-aiops/service:d7a35beb080f2fe02866cdf0fbec03b57b651bb4
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
