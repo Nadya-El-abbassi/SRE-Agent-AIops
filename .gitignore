@@ -5,3 +5,5 @@ access_token
 __pycache__/
 .ipynb_checkpoints/
 ~$*
+experiments/*.html
+
