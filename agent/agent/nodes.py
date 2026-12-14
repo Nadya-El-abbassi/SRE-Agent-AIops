@@ -6,6 +6,8 @@ from .audit import ecrire_audit
 import time
 from .metrics import calculer_metriques, formater
 from .reporting import sauver_rapport
+from .kube_client import collecter_contexte_cluster
+from .prometheus_client import lire_metriques
 
 
 def _log(state: AgentState, message: str) -> list[str]:
@@ -20,13 +22,28 @@ def recevoir_alerte(state: AgentState) -> dict:
 
 
 def collecter_contexte(state: AgentState) -> dict:
-    # STUB : plus tard, appels réels à Prometheus, Loki, kubectl.
-    # Pour l'instant on réutilise le contexte du fichier JSON.
-    context = state.get("context", {})
-    return {
-        "context": context,
-        "timeline": _log(state, "Contexte collecté (stub)"),
-    }
+    if state.get("collect_mode") != "reel":
+        return {
+            "context": state.get("context", {}),
+            "timeline": _log(state, "Contexte collecté (fichier simulé)"),
+        }
+
+    contexte, erreurs = {}, []
+    try:
+        contexte["metrics"] = lire_metriques()
+    except Exception as e:
+        erreurs.append(f"métriques : {type(e).__name__}")
+    try:
+        contexte.update(collecter_contexte_cluster())
+    except Exception as e:
+        erreurs.append(f"kubectl : {type(e).__name__}")
+    if erreurs:
+        contexte["erreurs_collecte"] = erreurs
+
+    message = "Contexte collecté (Prometheus et kubectl)"
+    if erreurs:
+        message += " : PARTIEL, " + ", ".join(erreurs)
+    return {"context": contexte, "timeline": _log(state, message)}
 
 
 def diagnostiquer(state: AgentState) -> dict:

@@ -32,3 +32,4 @@ class AgentState(TypedDict, total=False):
     human_wait_s: float
     metrics: dict
     report_path: str
+    collect_mode: Literal["fake", "reel"]
