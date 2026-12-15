@@ -1,5 +1,7 @@
 """Accès aux données : alertes Prometheus, journal des incidents, mesures, scripts du projet."""
+import importlib.util
 import json
+import os
 import subprocess
 import sys
 import urllib.parse
@@ -40,10 +42,11 @@ def mesures() -> pd.DataFrame:
     return pd.concat(tables, ignore_index=True) if tables else pd.DataFrame()
 
 
-def lancer(*commande: str, dossier: Path = RACINE) -> str:
-    """Lance un script du projet avec le Python de l'environnement et renvoie sa sortie."""
-    r = subprocess.run([sys.executable, *commande], cwd=dossier, capture_output=True, text=True,
-                       encoding="utf-8", timeout=180, check=False, stdin=subprocess.DEVNULL)
+def lancer(*commande: str, dossier: Path = RACINE, python: str = sys.executable) -> str:
+    """Lance un script du projet et renvoie sa sortie (UTF-8 forcé : accents et emojis passent sous Windows)."""
+    r = subprocess.run([python, *commande], cwd=dossier, capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", timeout=180, check=False, stdin=subprocess.DEVNULL,
+                       env={**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"})
     return (r.stdout + r.stderr).strip()
 
 
@@ -53,9 +56,19 @@ def injecter(scenario: str) -> str:
 
 def agent(niveau: str = "suggestion") -> str:
     """Agent de Nadya sur l'alerte active, en dry-run (aucune action réelle sur le cluster)."""
-    if not (RACINE / "agent" / "main.py").exists():
+    dossier = RACINE / "agent"
+    if not (dossier / "main.py").exists():
         return "Agent introuvable (agent/main.py)."
-    return lancer("main.py", "prometheus", niveau, dossier=RACINE / "agent")
+    # environnement propre à l'agent (ses versions ne gênent pas l'interface ni Evidently), sinon celui de l'interface
+    for python in (dossier / ".venv" / "Scripts" / "python.exe", dossier / ".venv" / "bin" / "python"):
+        if python.exists():
+            return lancer("main.py", "prometheus", niveau, dossier=dossier, python=str(python))
+    if importlib.util.find_spec("langgraph") is None:
+        return ("Agent non installé sur ce poste. Dans PowerShell, à la racine du dépôt :\n"
+                "  python -m venv agent\\.venv\n"
+                "  agent\\.venv\\Scripts\\python -m pip install -r agent\\requirements.txt\n"
+                "  Copy-Item agent\\.env.example agent\\.env   # puis GROQ_API_KEY=... (sans clé : plan B « aucune »)")
+    return lancer("main.py", "prometheus", niveau, dossier=dossier)
 
 
 # Graphiques en direct : mêmes requêtes que le tableau de bord Grafana, avec le seuil de l'alerte associée
