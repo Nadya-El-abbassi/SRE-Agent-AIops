@@ -1,41 +1,104 @@
 horodatage_utc,scenario,evenement,alerte_attendue,details
-2026-12-13T23:41:33+00:00,crash,injection,PodRestarting,pod=skypulse-api-7f7cfdcb5c-22w4b
-2026-12-13T23:56:25+00:00,crash,injection,PodRestarting,pod=skypulse-api-7f7cfdcb5c-22w4b
-2026-12-13T23:57:43+00:00,crash,injection,PodRestarting,pod=skypulse-api-7f7cfdcb5c-22w4b
-2026-12-14T00:04:20+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
-2026-12-14T00:04:37+00:00,erreurs,deploye,HighErrorRate,CHAOS_MODE=erreurs
-2026-12-14T00:06:30+00:00,retablir,reparation,,CHAOS_MODE=aucun
-2026-12-14T00:06:42+00:00,retablir,deploye,,CHAOS_MODE=aucun
-2026-12-14T00:08:37+00:00,cpu,injection,HighLatencyP95,CHAOS_MODE=cpu
-2026-12-14T00:08:55+00:00,cpu,deploye,HighLatencyP95,CHAOS_MODE=cpu
-2026-12-14T00:10:01+00:00,cpu,injection,HighLatencyP95,CHAOS_MODE=cpu
-2026-12-14T00:10:01+00:00,cpu,deploye,HighLatencyP95,CHAOS_MODE=cpu
-2026-12-14T10:53:23+00:00,cpu,injection,HighLatencyP95,CHAOS_MODE=cpu
-2026-12-14T10:53:23+00:00,cpu,deploye,HighLatencyP95,CHAOS_MODE=cpu
-2026-12-14T10:56:11+00:00,retablir,reparation,,CHAOS_MODE=aucun
-2026-12-14T10:56:33+00:00,retablir,deploye,,CHAOS_MODE=aucun
-2026-12-14T10:59:02+00:00,memoire,injection,PodOOMKilled,CHAOS_MODE=memoire
-2026-12-14T10:59:19+00:00,memoire,deploye,PodOOMKilled,CHAOS_MODE=memoire
-2026-12-14T11:03:34+00:00,retablir,reparation,,CHAOS_MODE=aucun
-2026-12-14T11:03:46+00:00,retablir,deploye,,CHAOS_MODE=aucun
-2026-12-14T12:35:53+00:00,trafic,lancement,,PROFIL=normal DUREE_S=900
-2026-12-14T12:40:36+00:00,derive,injection,DataDrift,PROFIL=derive DUREE_S=900
-2026-12-14T12:49:00+00:00,trafic,lancement,,PROFIL=normal DUREE_S=900
-2026-12-14T19:59:14+00:00,trafic,lancement,,PROFIL=normal DUREE_S=900
-2026-12-14T20:03:17+00:00,crash,injection,PodRestarting,pod=skypulse-api-5db5545c49-jkv6k
-2026-12-14T20:09:22+00:00,trafic,lancement,,PROFIL=normal DUREE_S=900
-2026-12-14T20:09:30+00:00,crash,injection,PodRestarting,pod=skypulse-api-5db5545c49-jkv6k
-2026-12-14T20:12:20+00:00,trafic,lancement,,PROFIL=normal DUREE_S=900
-2026-12-14T20:12:28+00:00,crash,injection,PodRestarting,pod=skypulse-api-5db5545c49-jkv6k
-2026-12-14T20:18:43+00:00,trafic,lancement,,PROFIL=normal DUREE_S=900
-2026-12-14T20:21:15+00:00,crash,injection,PodRestarting,pod=skypulse-api-5db5545c49-jkv6k
-2026-12-14T20:27:48+00:00,trafic,lancement,,PROFIL=normal DUREE_S=900
-2026-12-14T20:30:24+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
-2026-12-14T20:30:41+00:00,erreurs,deploye,HighErrorRate,CHAOS_MODE=erreurs
-2026-12-14T20:32:31+00:00,retablir,reparation,,CHAOS_MODE=aucun
-2026-12-14T20:32:49+00:00,retablir,deploye,,CHAOS_MODE=aucun
-2026-12-15T09:29:57+00:00,trafic,lancement,,PROFIL=normal DUREE_S=900
-2026-12-15T09:32:22+00:00,cpu,injection,HighLatencyP95,CHAOS_MODE=cpu
-2026-12-15T09:32:46+00:00,cpu,deploye,HighLatencyP95,CHAOS_MODE=cpu
-2026-12-15T09:36:39+00:00,retablir,reparation,,CHAOS_MODE=aucun
-2026-12-15T09:37:04+00:00,retablir,deploye,,CHAOS_MODE=aucun
+2026-12-14T11:22:54+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T11:24:37+00:00,erreurs,deploye,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T11:35:57+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T11:35:57+00:00,erreurs,deploye,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T11:41:51+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-14T11:43:39+00:00,retablir,deploye,,CHAOS_MODE=aucun
+2026-12-14T11:45:40+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T11:47:06+00:00,erreurs,deploye,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T11:57:19+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T11:57:27+00:00,erreurs,deploye,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T12:07:49+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T12:08:52+00:00,erreurs,deploye,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T12:13:46+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-14T12:15:46+00:00,retablir,deploye,,CHAOS_MODE=aucun
+2026-12-14T12:24:23+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-14T12:24:23+00:00,retablir,deploye,,CHAOS_MODE=aucun
+2026-12-14T13:18:11+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-14T13:18:23+00:00,retablir,deploye,,CHAOS_MODE=aucun
+2026-12-14T13:18:24+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T18:21:20+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-14T18:25:07+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T18:30:19+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-14T18:33:25+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T18:33:27+00:00,erreurs,deploye,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T18:34:02+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-14T18:35:39+00:00,retablir,deploye,,CHAOS_MODE=aucun
+2026-12-14T18:35:39+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T18:37:13+00:00,erreurs,deploye,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T18:57:22+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-14T18:59:35+00:00,retablir,deploye,,CHAOS_MODE=aucun
+2026-12-14T18:59:35+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T19:00:32+00:00,erreurs,deploye,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T19:09:03+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-14T19:10:51+00:00,retablir,deploye,,CHAOS_MODE=aucun
+2026-12-14T19:10:51+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T19:11:56+00:00,erreurs,deploye,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T20:38:55+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-14T20:39:23+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T20:41:03+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-14T20:41:29+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T20:42:40+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-14T20:42:51+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T20:43:01+00:00,erreurs,deploye,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T20:49:24+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-14T20:51:42+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-14T20:53:46+00:00,retablir,deploye,,CHAOS_MODE=aucun
+2026-12-14T21:15:39+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-14T21:15:40+00:00,retablir,deploye,,CHAOS_MODE=aucun
+2026-12-14T21:15:41+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T22:13:56+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-14T22:14:04+00:00,retablir,deploye,,CHAOS_MODE=aucun
+2026-12-14T22:14:07+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T22:17:20+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-14T22:18:07+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T22:18:44+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-14T22:19:16+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T22:22:44+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-14T22:22:58+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T22:26:35+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-14T22:30:17+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T22:40:59+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-14T22:41:00+00:00,retablir,deploye,,CHAOS_MODE=aucun
+2026-12-14T22:41:01+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-15T08:28:45+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-15T08:32:27+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-15T08:32:57+00:00,erreurs,deploye,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-15T08:34:30+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-15T08:36:45+00:00,retablir,deploye,,CHAOS_MODE=aucun
+2026-12-15T08:36:45+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-15T08:39:03+00:00,erreurs,deploye,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-15T08:42:33+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-15T08:45:53+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-15T08:49:24+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-15T08:49:35+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-15T09:23:14+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-15T09:25:25+00:00,retablir,deploye,,CHAOS_MODE=aucun
+2026-12-15T09:25:25+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-15T09:26:39+00:00,erreurs,deploye,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-15T09:32:09+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-15T09:33:30+00:00,retablir,deploye,,CHAOS_MODE=aucun
+2026-12-15T09:34:28+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-15T09:35:19+00:00,erreurs,deploye,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-15T09:40:36+00:00,trafic,lancement,,PROFIL=normal DUREE_S=900
+2026-12-15T09:41:19+00:00,erreurs,reparation,HighErrorRate,agent : kubectl rollout undo deployment/skypulse-api -n sre-demo
+2026-12-15T10:02:58+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-15T10:04:28+00:00,erreurs,deploye,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-15T10:04:32+00:00,trafic,lancement,,PROFIL=normal DUREE_S=900
+2026-12-15T10:13:33+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-15T10:15:12+00:00,retablir,deploye,,CHAOS_MODE=aucun
+2026-12-15T10:19:07+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-15T10:20:28+00:00,erreurs,deploye,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-15T10:20:31+00:00,trafic,lancement,,PROFIL=normal DUREE_S=900
+2026-12-15T10:25:18+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-15T10:26:32+00:00,retablir,deploye,,CHAOS_MODE=aucun
+2026-12-15T10:29:03+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-15T10:29:40+00:00,erreurs,deploye,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-15T10:30:03+00:00,trafic,lancement,,PROFIL=normal DUREE_S=900
+2026-12-15T10:40:50+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-15T10:42:22+00:00,retablir,deploye,,CHAOS_MODE=aucun
+2026-12-15T10:45:13+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-15T10:46:06+00:00,erreurs,deploye,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-15T10:46:36+00:00,trafic,lancement,,PROFIL=normal DUREE_S=900
+2026-12-15T10:48:40+00:00,erreurs,reparation,HighErrorRate,agent : kubectl rollout undo deployment/skypulse-api -n sre-demo

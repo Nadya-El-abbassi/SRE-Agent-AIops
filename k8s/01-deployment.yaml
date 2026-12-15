@@ -46,18 +46,26 @@ spec:
             limits:                  # le maximum ; au-delà de 512 Mi : OOMKilled
               cpu: 500m
               memory: 512Mi
-          livenessProbe:             # « es-tu vivant ? » sinon redémarrage
+          startupProbe:
             httpGet:
               path: /health
               port: http
-            initialDelaySeconds: 15
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 24  # jusqu'à 120 s pour démarrer
+
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
             periodSeconds: 10
-            failureThreshold: 3
-          readinessProbe:            # « es-tu prêt ? » sinon pas de trafic
+            timeoutSeconds: 5
+            failureThreshold: 6   # redémarre après environ 60 s d'échecs continus
+
+          readinessProbe:
             httpGet:
               path: /ready
               port: http
-            initialDelaySeconds: 5
             periodSeconds: 5
-          securityContext:
-            allowPrivilegeEscalation: false
+            timeoutSeconds: 3
+            failureThreshold: 3
