@@ -5,6 +5,7 @@ Lancement (depuis la racine du dépôt, port-forward Prometheus 9090 et Grafana 
 """
 from datetime import UTC, datetime
 
+import agent_ihm as ag
 import donnees as d
 import plotly.express as px
 import plotly.graph_objects as go
@@ -38,8 +39,8 @@ def lire_mesures():
     return mes, (mes[mes["statut"] == "ok"] if not mes.empty else mes)
 
 
-accueil, pannes, alertes, supervision, incidents = st.tabs(
-    ["🛫 Accueil", "⚡ Pannes", "🚨 Alertes", "📈 Supervision", "📋 Incidents"])
+accueil, pannes, onglet_agent, alertes, supervision, incidents = st.tabs(
+    ["🛫 Accueil", "⚡ Pannes", "🤖 Agent", "🚨 Alertes", "📈 Supervision", "📋 Incidents"])
 
 # ---------- Accueil : cartes et tableau des départs actualisés toutes les 10 s ----------
 with accueil:
@@ -91,18 +92,13 @@ with pannes:
     if active:
         st.warning(f"🔴 Panne **{active[0]}** active depuis {active[1]} UTC. Une seule panne à la fois (protocole) : "
                    "répare-la avec ✅ Rétablir avant d'en injecter une autre.")
-    trafic = d.trafic_actif()
-    if trafic is False:
-        st.warning("🛬 Aucun trafic sur /predict : erreurs, cpu, mémoire et dérive ne peuvent pas être détectées. "
-                   "Clique sur 🛫 Relancer le trafic normal et attends 3 min (ligne de base) avant d'injecter.")
     for col, (icone, titre, nom, desc, alerte) in zip(st.columns(5, gap="medium"), scenarios):
         with col.container(border=True, key=f"panne_{nom}"):
             st.markdown(f"<div style='text-align:center'><div class='panne-icone'>{icone}</div>"
                         f"<div class='panne-titre'>{titre}</div><div class='panne-desc'>{desc}</div>"
                         f"<div class='panne-alerte'>{alerte}</div></div>",
                         unsafe_allow_html=True)
-            bloque = active is not None or (trafic is False and nom != "crash")  # le crash n'a pas besoin de trafic
-            clic = st.button("Injecter", key=nom, type="primary", width="stretch", disabled=bloque)
+            clic = st.button("Injecter", key=nom, type="primary", width="stretch", disabled=active is not None)
             if clic and d.panne_active() is None:  # relu au clic : un double clic n'injecte pas deux pannes
                 with st.spinner(f"Injection : {nom}..."):
                     agir(d.injecter(nom))
@@ -114,12 +110,19 @@ with pannes:
     if r2.button("🛫 Relancer le trafic normal", key="trafic", width="stretch"):
         with st.spinner("Lancement du trafic..."):
             agir(d.injecter("trafic"))
-    if mode == "Avec agent" and r3.button("🤖 Lancer l'agent sur l'alerte active", key="agent", width="stretch"):
-        with st.spinner("L'agent analyse l'alerte (dry-run)..."):
-            agir(d.agent())
+    if mode == "Avec agent":
+        r3.info("🤖 Avec agent : diagnostic, validation et réparation dans l'onglet 🤖 Agent.")
     if sortie:
         st.markdown("##### Sortie du script")
-        st.code(sortie)
+        if sortie.startswith("ÉCHEC"):
+            st.error(sortie)
+        else:
+            st.code(sortie)
+
+
+# ---------- Agent SRE : diagnostic, validation humaine, réparation, journal d'audit ----------
+with onglet_agent:
+    ag.page(theme, mode)
 
 # ---------- Alertes : rafraîchies toutes les 5 s ----------
 with alertes:

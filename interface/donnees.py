@@ -1,5 +1,4 @@
 """Accès aux données : alertes Prometheus, journal des incidents, mesures, scripts du projet."""
-import importlib.util
 import json
 import os
 import subprocess
@@ -14,8 +13,6 @@ RACINE = Path(__file__).resolve().parent.parent
 PROMETHEUS = "http://localhost:9090"
 GRAFANA = "http://localhost:3000"
 ALERTES_PROJET = ["HighErrorRate", "HighLatencyP95", "PodRestarting", "PodOOMKilled", "DataDrift"]
-
-
 def alertes() -> dict[str, dict] | None:
     """État de chaque alerte du projet (firing / pending / inactive) ; None si Prometheus est injoignable."""
     try:
@@ -42,33 +39,68 @@ def mesures() -> pd.DataFrame:
     return pd.concat(tables, ignore_index=True) if tables else pd.DataFrame()
 
 
-def lancer(*commande: str, dossier: Path = RACINE, python: str = sys.executable) -> str:
-    """Lance un script du projet et renvoie sa sortie (UTF-8 forcé : accents et emojis passent sous Windows)."""
-    r = subprocess.run([python, *commande], cwd=dossier, capture_output=True, text=True,
-                       encoding="utf-8", errors="replace", timeout=180, check=False, stdin=subprocess.DEVNULL,
-                       env={**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"})
-    return (r.stdout + r.stderr).strip()
+def python_projet() -> str:
+    """Préfère un Python du dépôt aux environnements d'autres projets qui lanceraient Streamlit."""
+    candidats = (
+        RACINE / ".venv" / "Scripts" / "python.exe",
+        RACINE / "agent" / ".venv" / "Scripts" / "python.exe",
+        RACINE / ".venv" / "bin" / "python",
+        RACINE / "agent" / ".venv" / "bin" / "python",
+    )
+    return str(next((p for p in candidats if p.exists()), Path(sys.executable)))
+
+
+def lancer(*commande: str, dossier: Path = RACINE, env: dict | None = None) -> str:
+    """Lance un script du projet avec le Python de l'environnement et renvoie sa sortie."""
+    environnement = (env or os.environ).copy()
+    environnement["PYTHONIOENCODING"] = "utf-8"
+    environnement["PYTHONUTF8"] = "1"
+    try:
+        r = subprocess.run([python_projet(), *commande], cwd=dossier, stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+                           timeout=240, check=False, stdin=subprocess.DEVNULL, env=environnement)
+    except subprocess.TimeoutExpired as erreur:
+        sortie = erreur.stdout or ""
+        if isinstance(sortie, bytes):
+            sortie = sortie.decode("utf-8", errors="replace")
+        detail = str(sortie).strip() or "Le script n'a produit aucune sortie avant le délai."
+        return f"ÉCHEC : délai maximal de 240 s dépassé.\n{detail}"
+    sortie = (r.stdout or "").strip()
+    if r.returncode != 0:
+        detail = sortie or "aucun détail fourni par le script"
+        return f"ÉCHEC (code {r.returncode}) :\n{detail}"
+    return sortie
 
 
 def injecter(scenario: str) -> str:
-    return lancer("chaos/injecter.py", scenario)
+    # L'injection est une action opérateur ; elle ne doit pas hériter de l'identité RBAC
+    # restreinte réservée au sous-processus de réparation autonome de l'agent.
+    environnement = os.environ.copy()
+    if Path(environnement.get("KUBECONFIG", "")).name.lower() == "agent.kubeconfig":
+        environnement.pop("KUBECONFIG", None)
+    if scenario == "crash":
+        controle = subprocess.run(
+            ["kubectl", "auth", "can-i", "create", "pods/exec", "-n", "sre-demo"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=15,
+            check=False,
+            env=environnement,
+        )
+        if controle.returncode != 0 or controle.stdout.strip().lower() != "yes":
+            detail = controle.stdout.strip() or "permission requise : create pods/exec dans sre-demo"
+            return f"ÉCHEC : le kubeconfig opérateur ne peut pas injecter Crash.\n{detail}"
+    return lancer("chaos/injecter.py", scenario, env=environnement)
 
 
 def agent(niveau: str = "suggestion") -> str:
     """Agent de Nadya sur l'alerte active, en dry-run (aucune action réelle sur le cluster)."""
-    dossier = RACINE / "agent"
-    if not (dossier / "main.py").exists():
+    if not (RACINE / "agent" / "main.py").exists():
         return "Agent introuvable (agent/main.py)."
-    # environnement propre à l'agent (ses versions ne gênent pas l'interface ni Evidently), sinon celui de l'interface
-    for python in (dossier / ".venv" / "Scripts" / "python.exe", dossier / ".venv" / "bin" / "python"):
-        if python.exists():
-            return lancer("main.py", "prometheus", niveau, dossier=dossier, python=str(python))
-    if importlib.util.find_spec("langgraph") is None:
-        return ("Agent non installé sur ce poste. Dans PowerShell, à la racine du dépôt :\n"
-                "  python -m venv agent\\.venv\n"
-                "  agent\\.venv\\Scripts\\python -m pip install -r agent\\requirements.txt\n"
-                "  Copy-Item agent\\.env.example agent\\.env   # puis GROQ_API_KEY=... (sans clé : plan B « aucune »)")
-    return lancer("main.py", "prometheus", niveau, dossier=dossier)
+    return lancer("main.py", "prometheus", niveau, dossier=RACINE / "agent")
 
 
 # Graphiques en direct : mêmes requêtes que le tableau de bord Grafana, avec le seuil de l'alerte associée
@@ -121,11 +153,3 @@ def panne_active() -> tuple[str, str] | None:
             if ligne.evenement == "reparation" or fin_derive:
                 active = None
     return active
-
-
-def trafic_actif() -> bool | None:
-    """Le trafic de fond tourne-t-il ? (requêtes /predict dans la dernière minute) ; None si Prometheus est injoignable."""
-    df = serie('sum(rate(http_requests_total{namespace="sre-demo", path="/predict"}[1m]))', minutes=2)
-    if df is None:
-        return None
-    return bool(not df.empty and df["valeur"].iloc[-1] > 0)

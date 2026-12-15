@@ -3,6 +3,7 @@ from .state import AgentState
 from .llm import diagnostiquer_avec_llm
 from .actions import risque_de, construire_commande, SEUIL_CONFIANCE_AUTO
 from .audit import ecrire_audit
+import os
 import time
 from .metrics import calculer_metriques, formater
 from .reporting import sauver_rapport
@@ -100,21 +101,35 @@ def attendre_validation(state: AgentState) -> dict:
     print(f"Commande  : {commande}")
     print(f"Mode      : {mode_exec}")
 
-    debut = time.time()
-    try:
-        reponse = input("Approuver cette action ? [o/N] : ").strip().lower()
-    except EOFError:
-        reponse = ""          # pas de terminal interactif : on refuse par prudence
-    attente = time.time() - debut
-
-    accordee = reponse in ("o", "oui", "y", "yes")
+    decision_ihm = os.getenv("SRE_VALIDATION")
+    if decision_ihm:
+        # L'interface transmet l'approbation déjà donnée pour une action et une alerte précises.
+        approuvee = os.getenv("SRE_ACTION_APPROUVEE", "")
+        alerte_approuvee = os.getenv("SRE_ALERTE_APPROUVEE", "")
+        firing_approuve = os.getenv("SRE_FIRED_AT_APPROUVE", "")
+        meme_alerte = (alerte_approuvee == state["alert"].get("name", "")
+                       and firing_approuve == str(state["alert"].get("fired_at") or ""))
+        accordee = decision_ihm == "accordee" and approuvee == action and meme_alerte
+        attente = float(os.getenv("SRE_ATTENTE_HUMAINE_S", "0") or 0)
+        origine = "interface"
+        if decision_ihm == "accordee" and not accordee:
+            origine = "interface, alerte ou action différente de celle approuvée"
+    else:
+        debut = time.time()
+        try:
+            reponse = input("Approuver cette action ? [o/N] : ").strip().lower()
+        except EOFError:
+            reponse = ""          # pas de terminal interactif : on refuse par prudence
+        attente = time.time() - debut
+        accordee = reponse in ("o", "oui", "y", "yes")
+        origine = "terminal"
     return {
         "validation": "accordee" if accordee else "refusee",
         "human_wait_s": attente,
         "timeline": _log(
             state,
             f"Validation humaine : {'ACCORDÉE' if accordee else 'REFUSÉE'} "
-            f"(après {attente:.1f} s)",
+            f"({origine}, après {attente:.1f} s)",
         ),
     }
 def executer(state: AgentState) -> dict:
