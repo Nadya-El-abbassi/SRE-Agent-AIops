@@ -5,7 +5,9 @@ import requests
 PROMETHEUS_URL = os.getenv("PROMETHEUS_URL", "http://127.0.0.1:9090")
 
 # Alertes du service, définies par la plateforme. Tout le reste est du bruit.
-ALERTES_SUIVIES = {"HighErrorRate", "HighLatencyP95", "PodRestarting", "PodOOMKilled"}
+ALERTES_SUIVIES = {
+    "HighErrorRate", "HighLatencyP95", "PodRestarting", "PodOOMKilled", "DataDrift"
+}
 
 
 def _normaliser(brute: dict) -> dict:
@@ -87,6 +89,10 @@ def lire_metriques(ns: str = None) -> dict:
     redemarrages = _valeur(
         f'sum(increase(kube_pod_container_status_restarts_total{{namespace="{ns}"}}[15m]))')
 
+    distance = _valeur(
+        f'sum(rate(vol_distance_miles_sum{{namespace="{ns}"}}[5m]))'
+        f' / sum(rate(vol_distance_miles_count{{namespace="{ns}"}}[5m]))')
+
     return {
         "memory_usage_mb": _arrondi(mem_octets / 1024**2 if mem_octets else None, 0),
         "memory_limit_mb": _arrondi(mem_limite / 1024**2 if mem_limite else None, 0),
@@ -94,4 +100,5 @@ def lire_metriques(ns: str = None) -> dict:
         "error_rate_5xx": _arrondi(taux_5xx, 3),
         "latency_p95_ms": _arrondi(p95_s * 1000 if p95_s is not None else None, 0),
         "restart_count": _arrondi(redemarrages, 0),
+        "distance_moyenne_miles": _arrondi(distance, 0),
     }

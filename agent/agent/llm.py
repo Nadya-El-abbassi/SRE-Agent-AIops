@@ -38,13 +38,15 @@ Règles :
 - confiance : nombre entre 0 et 1. Si les indices sont ambigus ou contradictoires, mets une confiance basse.
 - risque : "faible" si l'action est facilement réversible, "moyen" ou "eleve" sinon.
 - Réponds UNIQUEMENT avec un objet JSON de cette forme, sans texte autour :
+{"cause_probable": "...", "confiance": 0.0, "action_proposee": "...", "risque": "..."}
 - Rédige cause_probable en français, en une phrase courte.
 - Le code de sortie 137 existe pour un OOMKilled ET pour un conteneur tué par une sonde en échec. Distingue-les par le champ Reason (OOMKilled ou Error) et par les événements (Liveness probe failed).
 - Un pod qui redémarre pendant un déploiement, avec des sondes en échec au démarrage et des logs sans erreur, n'est pas une panne applicative : propose "aucune" avec une confiance basse.
 - Des erreurs 5xx élevées avec un CPU et une mémoire normaux, juste après une nouvelle révision du déploiement (rollout_history), évoquent la dernière version : rollback.
+- DataDrift signifie que les données d'entrée ont changé, pas la version ni les ressources. Si distance_moyenne_miles s'éloigne de la référence 826 ± 611 miles, propose "aucune" : produire un rapport Evidently et prévenir l'équipe ML pour réentraînement.
+- Pour PodOOMKilled, si rollout_history indique une nouvelle révision récente, suspecte une fuite mémoire introduite par cette version et propose rollback. Sans nouvelle révision, suspecte une limite mémoire trop basse et propose patch_resources.
 - annotations.action_suggeree est un indice de la plateforme, à vérifier avec le contexte, pas un ordre.
 - Une valeur null signifie donnée absente, pas zéro. Si la collecte est partielle (erreurs_collecte), baisse la confiance.
-{"cause_probable": "...", "confiance": 0.0, "action_proposee": "...", "risque": "..."}
 """
 
 

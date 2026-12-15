@@ -9,6 +9,8 @@ from .reporting import sauver_rapport
 from .kube_client import collecter_contexte_cluster
 from .prometheus_client import lire_metriques
 from .executor import lancer, mode_effectif
+from .verification import attendre_retour_normale
+from .incidents import noter_reparation_agent
 
 
 def _log(state: AgentState, message: str) -> list[str]:
@@ -128,6 +130,10 @@ def executer(state: AgentState) -> dict:
         }
 
     ok, commande, sortie = lancer(action, dry_run=(mode == "dry-run"))
+    if ok and mode == "reel":
+        noter_reparation_agent(
+            state["alert"].get("scenario"), state["alert"]["name"], commande
+        )
     etiquette = "dry-run serveur" if mode == "dry-run" else "RÉEL"
     verdict = "OK" if ok else "ÉCHEC"
     return {
@@ -142,11 +148,30 @@ def verifier(state: AgentState) -> dict:
             "verified": False,
             "timeline": _log(state, "Action en échec : retour à la normale non vérifié"),
         }
-    # STUB : l'étape 4.6 relira Prometheus
+    mode = mode_effectif(state)
+    if mode == "simule":
+        return {
+            "verified": True,
+            "timeline": _log(state, "Retour à la normale supposé (contexte fichier)"),
+            "resolved_at": time.time(),
+        }
+    if mode == "dry-run":
+        return {
+            "verified": False,
+            "timeline": _log(state, "Dry-run : le cluster n'a pas changé, rien à vérifier"),
+        }
+
+    nom = state["alert"]["name"]
+    retabli, detail, heure = attendre_retour_normale(nom)
+    if retabli:
+        return {
+            "verified": True,
+            "resolved_at": heure,
+            "timeline": _log(state, f"Retour à la normale constaté ({detail})"),
+        }
     return {
-        "verified": True,
-        "timeline": _log(state, "Retour à la normale vérifié (stub)"),
-        "resolved_at": time.time(),
+        "verified": False,
+        "timeline": _log(state, f"Pas de retour à la normale dans le délai ({detail})"),
     }
 
 def rapport(state: AgentState) -> dict:
@@ -179,9 +204,13 @@ def rapport(state: AgentState) -> dict:
         "",
         "## Action",
         f"- {action}",
+        *([f"- Suite conseillée : python drift/rapport_derive.py --debut "
+           f"{(alert.get('fault_started_at') or '')[:19]} --minutes 10, "
+           "puis prévenir l'équipe ML"] if alert["name"] == "DataDrift" else []),
         "",
         "## Métriques",
-        f"- MTTD (panne → alerte) : {formater(m['mttd_s'])}",
+        f"- MTTD (panne → première détection Prometheus) : {formater(m['mttd_s'])}",
+        f"- Prise en charge (alerte → agent) : {formater(m['prise_en_charge_s'])}",
         f"- Temps de diagnostic de l'agent : {formater(m['temps_diagnostic_s'])}",
         f"- Attente humaine : {formater(m['attente_humaine_s'])}",
         f"- Temps de traitement total : {formater(m['temps_traitement_s'])}",

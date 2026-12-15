@@ -22,6 +22,8 @@ def ecrire_audit(state: dict) -> None:
         "action": state.get("action_result"),
         "metriques": state.get("metriques"),
         "mode_execution": state.get("mode_execution"),
+        "scenario": state["alert"].get("scenario"),
+        "fault_started_at": state["alert"].get("fault_started_at"),
     }
     with AUDIT_FILE.open("a", encoding="utf-8") as f:
         f.write(json.dumps(entree, ensure_ascii=False) + "\n")

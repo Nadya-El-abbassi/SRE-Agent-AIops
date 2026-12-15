@@ -1,0 +1,33 @@
+{
+  "alert": {
+    "name": "DataDrift",
+    "severity": "warning",
+    "fired_at": "2026-12-15T10:05:00Z",
+    "labels": {
+      "namespace": "sre-demo",
+      "service": "skypulse-api"
+    },
+    "annotations": {
+      "summary": "Dérive des données d'entrée de /predict",
+      "description": "Distance moyenne des vols reçus éloignée de la référence d'entraînement (826 ± 611 miles).",
+      "action_suggeree": "Ne pas redémarrer ni annuler le déploiement : produire un rapport Evidently et prévenir l'équipe ML (réentraînement)."
+    },
+    "fault_started_at": "2026-12-15T10:00:00Z"
+  },
+  "context": {
+    "metrics": {
+      "memory_usage_mb": 210,
+      "memory_limit_mb": 512,
+      "cpu_usage_percent": 30,
+      "error_rate_5xx": 0.01,
+      "latency_p95_ms": 350,
+      "restart_count": 0,
+      "distance_moyenne_miles": 2480
+    },
+    "rollout_history": "deployment.apps/skypulse-api revision 21 unchanged",
+    "logs": [
+      "INFO prediction request received",
+      "INFO prediction completed"
+    ]
+  }
+}
