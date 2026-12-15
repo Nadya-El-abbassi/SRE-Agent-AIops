@@ -1,5 +1,5 @@
-import os
 """Catalogue d'actions : la seule liste d'actions que l'agent a le droit d'exécuter."""
+import os
 
 ACTIONS = {
     "scale": {
