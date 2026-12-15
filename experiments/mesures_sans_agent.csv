@@ -14,3 +14,5 @@ sans_agent,2026-12-14 20:12:28,crash,PodRestarting,,,,exclue : alerte déjà act
 sans_agent,2026-12-14 20:21:15,crash,PodRestarting,,,,"écartée : CrashLoopBackOff, meme Pod tue 4 fois en 18 min"
 sans_agent,2026-12-14 20:30:24,erreurs,HighErrorRate,105,255,127,ok
 sans_agent,2026-12-15 09:32:22,cpu,HighLatencyP95,120,360,257,ok
+sans_agent,2026-12-15 16:02:19,cpu,HighLatencyP95,,,,écartée : injectee sans trafic
+sans_agent,2026-12-15 16:26:57,cpu,HighLatencyP95,,,,"écartée : demo interface, reparation par Claude (MTTD 115 s cite a part)"

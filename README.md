@@ -3,6 +3,49 @@
 Agent IA de supervision qui surveille un service d'inférence ML sur Kubernetes,
 diagnostique les incidents et propose ou applique une remédiation.
 
+**Équipe** : Doha Khiar (service, CI/CD, Kubernetes, supervision, pannes, RBAC, mesures sans agent, interface) ·
+Nadya El abbassi (agent SRE : LangGraph, LLM, actions, garde-fous, audit, mesures avec agent).
+Module Cloud & IA, Pr. AMEKSA, 3ACI, 2026.
+
+## Livrables
+
+| Livrable | Où |
+|---|---|
+| Rapport final (PDF, Word) | [`docs/rapport_final_agent_sre.pdf`](docs/rapport_final_agent_sre.pdf) |
+| Vidéo de démonstration | [`docs/demo_skypulse_ops.mp4`](docs/demo_skypulse_ops.mp4), [`docs/demo_utilisation_interface.mp4`](docs/demo_utilisation_interface.mp4) |
+| Fiche de démo et questions | [`docs/fiche_demo.md`](docs/fiche_demo.md) |
+| Service d'inférence instrumenté | [`service/`](service/) |
+| CI / CD | [`.github/workflows/`](.github/workflows/) |
+| Kubernetes et RBAC de l'agent | [`k8s/`](k8s/) |
+| Supervision (Prometheus, Grafana, Loki) | [`monitoring/`](monitoring/) |
+| Injection de pannes et dérive | [`chaos/`](chaos/), [`load-test/`](load-test/), [`drift/`](drift/) |
+| Agent SRE | [`agent/`](agent/) |
+| Interface SkyPulse Ops | [`interface/`](interface/) |
+| Mesures MTTD / MTTR | [`experiments/`](experiments/) |
+
+## Résultats sans agent (référence)
+
+| Panne | MTTD moyen | Réaction humaine | MTTR moyen |
+|---|---|---|---|
+| crash | 20 s | (auto) | 305 s |
+| erreurs | 105 s | 24 s | 248 s |
+| cpu | 120 s | 137 s | 360 s |
+| memoire | 95 s | 177 s | 305 s |
+| derive | 220 s | 284 s | 745 s |
+
+7 essais valides du 13 au 15/12/2026, calculés par `experiments/mesurer.py` à partir de la série `ALERTS` de Prometheus.
+
+## Démarrage rapide
+
+```powershell
+minikube start
+kubectl apply -f k8s/                       # service + RBAC de l'agent
+# supervision : voir monitoring/README.md (Helm)
+kubectl port-forward -n monitoring svc/kps-kube-prometheus-stack-prometheus 9090:9090
+streamlit run interface/app.py              # interface SkyPulse Ops
+python -m venv agent\.venv; agent\.venv\Scripts\python -m pip install -r agent\requirements.txt
+```
+
 ## 1. Contexte : SRE et AIOps
 
 Cette partie présente le métier de SRE, ses concepts clés, puis l'évolution
@@ -68,71 +111,71 @@ destructrices). Nous les encadrons par quatre garde-fous obligatoires :
 
 ## 2. État de l'art
 
-### 2.1 DÃ©tection d'anomalies et AIOps
+### 2.1 Détection d'anomalies et AIOps
 
-Les systÃ¨mes AIOps exploitent les mÃ©triques, journaux et Ã©vÃ©nements produits par les services pour repÃ©rer des comportements anormaux et aider Ã  localiser les incidents. Pour les sÃ©ries temporelles, les approches vont des seuils et mÃ©thodes statistiques aux mÃ©thodes supervisÃ©es, semi-supervisÃ©es et non supervisÃ©es. Les approches multivariÃ©es peuvent aussi exploiter les relations entre plusieurs mÃ©triques. Le choix dÃ©pend du bruit, de la saisonnalitÃ©, de la disponibilitÃ© des incidents Ã©tiquetÃ©s et du coÃ»t des faux positifs ([survey sur la dÃ©tection d'anomalies temporelles en AIOps](https://arxiv.org/abs/2308.00393)).
+Les systèmes AIOps exploitent les métriques, journaux et événements produits par les services pour repérer des comportements anormaux et aider à localiser les incidents. Pour les séries temporelles, les approches vont des seuils et méthodes statistiques aux méthodes supervisées, semi-supervisées et non supervisées. Les approches multivariées peuvent aussi exploiter les relations entre plusieurs métriques. Le choix dépend du bruit, de la saisonnalité, de la disponibilité des incidents étiquetés et du coût des faux positifs ([survey sur la détection d'anomalies temporelles en AIOps](https://arxiv.org/abs/2308.00393)).
 
-### 2.2 Agents LLM pour les opÃ©rations
+### 2.2 Agents LLM pour les opérations
 
-Les systÃ¨mes traditionnels automatisent souvent des tÃ¢ches sÃ©parÃ©es, comme la dÃ©tection, la corrÃ©lation ou la localisation d'une cause. Les agents fondÃ©s sur des LLM visent Ã  enchaÃ®ner la collecte du contexte, l'analyse et la proposition d'une action. AIOpsLab illustre cette Ã©volution : son banc d'essai dÃ©ploie des microservices, injecte des pannes, produit de la tÃ©lÃ©mÃ©trie et permet d'Ã©valuer des agents sur le cycle d'incident ([Chen et al., AIOpsLab](https://www.microsoft.com/en-us/research/uploads/prod/2024/10/arxiv_AIOpsLab.pdf)).
+Les systèmes traditionnels automatisent souvent des tâches séparées, comme la détection, la corrélation ou la localisation d'une cause. Les agents fondés sur des LLM visent à enchaîner la collecte du contexte, l'analyse et la proposition d'une action. AIOpsLab illustre cette évolution : son banc d'essai déploie des microservices, injecte des pannes, produit de la télémétrie et permet d'évaluer des agents sur le cycle d'incident ([Chen et al., AIOpsLab](https://www.microsoft.com/en-us/research/uploads/prod/2024/10/arxiv_AIOpsLab.pdf)).
 
-### 2.3 Risques et contrÃ´les
+### 2.3 Risques et contrôles
 
-Cette autonomie prÃ©sente toutefois un risque opÃ©rationnel. Un LLM peut produire une explication erronÃ©e ou choisir un outil inadaptÃ© ; si l'agent dÃ©tient trop de permissions ou peut agir sans contrÃ´le, une erreur de diagnostic peut modifier la disponibilitÃ© du service. OWASP classe notamment l'autonomie, les outils et les permissions excessifs parmi les causes d'Â« excessive agency Â» ([OWASP GenAI Security Project](https://genai.owasp.org/llm2026/llm032026-excessive-agency/)). Le projet adopte donc une autonomie progressive, une approbation humaine pour les actions Ã  risque et des permissions Kubernetes minimales.
+Cette autonomie présente toutefois un risque opérationnel. Un LLM peut produire une explication erronée ou choisir un outil inadapté ; si l'agent détient trop de permissions ou peut agir sans contrôle, une erreur de diagnostic peut modifier la disponibilité du service. OWASP classe notamment l'autonomie, les outils et les permissions excessifs parmi les causes d'« excessive agency » ([OWASP GenAI Security Project](https://genai.owasp.org/llm2026/llm032026-excessive-agency/)). Le projet adopte donc une autonomie progressive, une approbation humaine pour les actions à risque et des permissions Kubernetes minimales.
 
 ## 3. Architecture de l'agent
 
-L'agent surveille le service d'infÃ©rence `skypulse` sur Kubernetes. Prometheus fournit les alertes et les mÃ©triques ; le client Kubernetes collecte l'Ã©tat des pods, les Ã©vÃ©nements, les journaux et l'historique des ReplicaSets. Un graphe LangGraph orchestre huit Ã©tapes : rÃ©ception de l'alerte, collecte du contexte, diagnostic, dÃ©cision, validation Ã©ventuelle, exÃ©cution, vÃ©rification du rÃ©tablissement et rapport.
+L'agent surveille le service d'inférence `skypulse` sur Kubernetes. Prometheus fournit les alertes et les métriques ; le client Kubernetes collecte l'état des pods, les événements, les journaux et l'historique des ReplicaSets. Un graphe LangGraph orchestre huit étapes : réception de l'alerte, collecte du contexte, diagnostic, décision, validation éventuelle, exécution, vérification du rétablissement et rapport.
 
-Le diagnostic est produit par un LLM Groq Ã  partir d'un contexte structurÃ©. La rÃ©ponse est validÃ©e par Pydantic avant d'Ãªtre transmise au nÅ“ud de dÃ©cision. L'agent accepte une alerte JSON de dÃ©monstration, traite les alertes actuellement actives dans Prometheus, ou surveille Prometheus en continu. Le journal d'audit et les rapports Markdown conservent les dÃ©cisions et rÃ©sultats.
+Le diagnostic est produit par un LLM Groq à partir d'un contexte structuré. La réponse est validée par Pydantic avant d'être transmise au nœud de décision. L'agent accepte une alerte JSON de démonstration, traite les alertes actuellement actives dans Prometheus, ou surveille Prometheus en continu. Le journal d'audit et les rapports Markdown conservent les décisions et résultats.
 
-## 4. Garde-fous opÃ©rationnels
+## 4. Garde-fous opérationnels
 
-Les garde-fous combinent plusieurs contrÃ´les indÃ©pendants :
+Les garde-fous combinent plusieurs contrôles indépendants :
 
-- **Catalogue fermÃ©** : le modÃ¨le choisit une action connue ; le code construit la commande Kubernetes autorisÃ©e.
-- **Risque dÃ©terministe** : le niveau de risque est imposÃ© par le catalogue, indÃ©pendamment de la rÃ©ponse du modÃ¨le.
-- **Dry-run par dÃ©faut** : les changements peuvent Ãªtre prÃ©visualisÃ©s cÃ´tÃ© serveur sans modifier le cluster.
-- **Validation humaine** : les actions Ã  risque moyen ou Ã©levÃ© demandent un accord explicite ; le refus est le comportement par dÃ©faut.
-- **Permissions minimales** : le compte `sre-agent` est limitÃ© au namespace `sre-demo` et au dÃ©ploiement autorisÃ© ; il ne peut pas supprimer de pods ou de ressources.
-- **VÃ©rification et audit** : en mode rÃ©el, le systÃ¨me attend deux lectures saines consÃ©cutives et Ã©crit les dÃ©cisions dans un journal append-only.
+- **Catalogue fermé** : le modèle choisit une action connue ; le code construit la commande Kubernetes autorisée.
+- **Risque déterministe** : le niveau de risque est imposé par le catalogue, indépendamment de la réponse du modèle.
+- **Dry-run par défaut** : les changements peuvent être prévisualisés côté serveur sans modifier le cluster.
+- **Validation humaine** : les actions à risque moyen ou élevé demandent un accord explicite ; le refus est le comportement par défaut.
+- **Permissions minimales** : le compte `sre-agent` est limité au namespace `sre-demo` et au déploiement autorisé ; il ne peut pas supprimer de pods ou de ressources.
+- **Vérification et audit** : en mode réel, le système attend deux lectures saines consécutives et écrit les décisions dans un journal append-only.
 
-Cette conception rejoint les recommandations de sÃ©curitÃ© des agents : rÃ©duire les fonctions, les permissions et l'autonomie Ã  ce qui est nÃ©cessaire ([OWASP, Excessive Agency](https://genai.owasp.org/llm2026/llm032026-excessive-agency/)).
+Cette conception rejoint les recommandations de sécurité des agents : réduire les fonctions, les permissions et l'autonomie à ce qui est nécessaire ([OWASP, Excessive Agency](https://genai.owasp.org/llm2026/llm032026-excessive-agency/)).
 
-## 5. Diagnostic et stratÃ©gie de remÃ©diation
+## 5. Diagnostic et stratégie de remédiation
 
-Le modÃ¨le reÃ§oit les signaux collectÃ©s et retourne une cause probable, un niveau de confiance, une action parmi le catalogue et une justification. Les rÃ¨gles du prompt relient les symptÃ´mes aux scÃ©narios testÃ©s : erreurs 5xx aprÃ¨s une rÃ©vision, latence, redÃ©marrages de pods, dÃ©passement mÃ©moire et dÃ©rive des donnÃ©es. Lorsque les donnÃ©es sont insuffisantes, ou lorsqu'une dÃ©rive relÃ¨ve de l'Ã©quipe ML, l'agent peut recommander de ne pas modifier le cluster.
+Le modèle reçoit les signaux collectés et retourne une cause probable, un niveau de confiance, une action parmi le catalogue et une justification. Les règles du prompt relient les symptômes aux scénarios testés : erreurs 5xx après une révision, latence, redémarrages de pods, dépassement mémoire et dérive des données. Lorsque les données sont insuffisantes, ou lorsqu'une dérive relève de l'équipe ML, l'agent peut recommander de ne pas modifier le cluster.
 
-Le LLM ne dÃ©cide pas seul de l'exÃ©cution : le nÅ“ud de dÃ©cision applique le niveau d'autonomie, la confiance minimale et le risque codÃ© ; l'exÃ©cuteur contrÃ´le encore la commande. Cette sÃ©paration est importante, car une rÃ©ponse fluide du modÃ¨le ne constitue pas une preuve de cause racine. En exploitation, un agent doit pouvoir escalader une situation inconnue Ã  un humain ; Google dÃ©crit aussi des niveaux d'autonomie oÃ¹ les actions critiques restent soumises Ã  une approbation SRE ([Google, AI engineering for reliable operations](https://sre.google/resources/practices-and-processes/ai-engineering-reliable-operations/)).
+Le LLM ne décide pas seul de l'exécution : le nœud de décision applique le niveau d'autonomie, la confiance minimale et le risque codé ; l'exécuteur contrôle encore la commande. Cette séparation est importante, car une réponse fluide du modèle ne constitue pas une preuve de cause racine. En exploitation, un agent doit pouvoir escalader une situation inconnue à un humain ; Google décrit aussi des niveaux d'autonomie où les actions critiques restent soumises à une approbation SRE ([Google, AI engineering for reliable operations](https://sre.google/resources/practices-and-processes/ai-engineering-reliable-operations/)).
 
-## 6. Ã‰valuation et mesures
+## 6. Évaluation et mesures
 
-Les essais utilisent des scÃ©narios de panne injectÃ©s dans un cluster Minikube et des alertes Prometheus. Le MTTD est calculÃ© entre l'injection et la premiÃ¨re Ã©valuation oÃ¹ l'alerte attendue est active ; le MTTR va de l'injection au retour confirmÃ© sous les seuils de service. Le mÃªme historique Prometheus et le mÃªme protocole sont utilisÃ©s avec et sans agent afin de rendre la comparaison cohÃ©rente. Le script `experiments/mesurer.py` calcule les mesures de rÃ©fÃ©rence ; `experiments/resultats_agent.py` rÃ©sume les traitements consignÃ©s dans le journal d'audit.
+Les essais utilisent des scénarios de panne injectés dans un cluster Minikube et des alertes Prometheus. Le MTTD est calculé entre l'injection et la première évaluation où l'alerte attendue est active ; le MTTR va de l'injection au retour confirmé sous les seuils de service. Le même historique Prometheus et le même protocole sont utilisés avec et sans agent afin de rendre la comparaison cohérente. Le script `experiments/mesurer.py` calcule les mesures de référence ; `experiments/resultats_agent.py` résume les traitements consignés dans le journal d'audit.
 
-Le journal actuel contient des passages de dÃ©monstration et de mise au point, en plus des essais du protocole. Son rÃ©sumÃ© brut ne constitue donc pas encore une comparaison finale Ã  3 essais par scÃ©nario. Les rÃ©sultats dÃ©finitifs devront Ãªtre produits Ã  partir d'essais identifiÃ©s et conformes, puis comparÃ©s Ã  la rÃ©fÃ©rence sans agent.
+Le journal actuel contient des passages de démonstration et de mise au point, en plus des essais du protocole. Son résumé brut ne constitue donc pas encore une comparaison finale à 3 essais par scénario. Les résultats définitifs devront être produits à partir d'essais identifiés et conformes, puis comparés à la référence sans agent.
 
-| ScÃ©nario | Mesure Ã  prÃ©senter | RÃ©sultat final |
+| Scénario | Mesure à présenter | Résultat final |
 |---|---|---|
-| Erreurs 5xx | MTTD, MTTR, action correcte | Ã€ complÃ©ter avec les essais retenus |
-| CPU / latence | MTTD, MTTR, action correcte | Ã€ complÃ©ter avec les essais retenus |
-| MÃ©moire / OOMKilled | MTTD, MTTR, action correcte | Ã€ complÃ©ter avec les essais retenus |
-| RedÃ©marrage de pod | MTTD, observation de l'auto-rÃ©tablissement | Ã€ complÃ©ter avec les essais retenus |
-| DÃ©rive des donnÃ©es | MTTD, absence d'action et escalade | Ã€ complÃ©ter avec les essais retenus |
+| Erreurs 5xx | MTTD, MTTR, action correcte | À compléter avec les essais retenus |
+| CPU / latence | MTTD, MTTR, action correcte | À compléter avec les essais retenus |
+| Mémoire / OOMKilled | MTTD, MTTR, action correcte | À compléter avec les essais retenus |
+| Redémarrage de pod | MTTD, observation de l'auto-rétablissement | À compléter avec les essais retenus |
+| Dérive des données | MTTD, absence d'action et escalade | À compléter avec les essais retenus |
 
-Le MTTD dÃ©pend principalement des fenÃªtres et dÃ©lais configurÃ©s dans Prometheus ; le bÃ©nÃ©fice attendu de l'agent porte surtout sur le diagnostic, la dÃ©cision et le dÃ©lai de remÃ©diation aprÃ¨s dÃ©clenchement de l'alerte.
+Le MTTD dépend principalement des fenêtres et délais configurés dans Prometheus ; le bénéfice attendu de l'agent porte surtout sur le diagnostic, la décision et le délai de remédiation après déclenchement de l'alerte.
 
 ## 7. Discussion et limites
 
-- Les incidents sont connus et injectÃ©s dans un environnement Minikube de dÃ©monstration ; ces rÃ©sultats ne prouvent pas le comportement en production.
-- Les rÃ¨gles Prometheus dÃ©terminent une partie importante du MTTD et peuvent retarder le dÃ©clenchement pour Ã©viter les alertes transitoires.
-- Le diagnostic LLM reste probabiliste. Des donnÃ©es manquantes ou contradictoires peuvent produire une cause incertaine ou une action inadaptÃ©e.
-- L'approbation humaine ajoute un dÃ©lai, mais permet de conserver le contrÃ´le des opÃ©rations sensibles.
-- Le protocole de mesure doit exclure les essais oÃ¹ l'alerte Ã©tait dÃ©jÃ  active ou oÃ¹ plusieurs pannes se chevauchaient.
-- Le modÃ¨le dÃ©pend d'un service externe et de la disponibilitÃ© de sa version ; le plan de secours de l'agent doit rester conservateur.
+- Les incidents sont connus et injectés dans un environnement Minikube de démonstration ; ces résultats ne prouvent pas le comportement en production.
+- Les règles Prometheus déterminent une partie importante du MTTD et peuvent retarder le déclenchement pour éviter les alertes transitoires.
+- Le diagnostic LLM reste probabiliste. Des données manquantes ou contradictoires peuvent produire une cause incertaine ou une action inadaptée.
+- L'approbation humaine ajoute un délai, mais permet de conserver le contrôle des opérations sensibles.
+- Le protocole de mesure doit exclure les essais où l'alerte était déjà active ou où plusieurs pannes se chevauchaient.
+- Le modèle dépend d'un service externe et de la disponibilité de sa version ; le plan de secours de l'agent doit rester conservateur.
 
-La gestion d'incident SRE repose aussi sur des rÃ´les clairs, un partage de contexte et une prise en charge structurÃ©e, pas uniquement sur une action automatique ([Google SRE, Being on-call](https://sre.google/sre-book/being-on-call/)).
+La gestion d'incident SRE repose aussi sur des rôles clairs, un partage de contexte et une prise en charge structurée, pas uniquement sur une action automatique ([Google SRE, Being on-call](https://sre.google/sre-book/being-on-call/)).
 
 ## 8. Conclusion
 
-Ce projet montre qu'un agent LLM peut relier alertes, mÃ©triques et contexte Kubernetes pour proposer une remÃ©diation encadrÃ©e. Il met Ã©galement en Ã©vidence que l'automatisation seule ne suffit pas : les commandes doivent Ãªtre limitÃ©es, les changements risquÃ©s validÃ©s et le retour Ã  la normale vÃ©rifiÃ©. La conclusion quantitative sur une rÃ©duction du MTTR devra s'appuyer sur le tableau final comparant les mÃªmes scÃ©narios avec et sans agent ; le MTTD, lui, reflÃ¨te d'abord les rÃ¨gles de dÃ©tection Prometheus.
+Ce projet montre qu'un agent LLM peut relier alertes, métriques et contexte Kubernetes pour proposer une remédiation encadrée. Il met également en évidence que l'automatisation seule ne suffit pas : les commandes doivent être limitées, les changements risqués validés et le retour à la normale vérifié. La conclusion quantitative sur une réduction du MTTR devra s'appuyer sur le tableau final comparant les mêmes scénarios avec et sans agent ; le MTTD, lui, reflète d'abord les règles de détection Prometheus.
 
