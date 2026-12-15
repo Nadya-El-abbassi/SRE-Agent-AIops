@@ -8,6 +8,7 @@ Même définition avec ou sans agent : seule la façon de réparer change.
 
 Prérequis : kubectl port-forward -n monitoring svc/kps-kube-prometheus-stack-prometheus 9090:9090
 Usage     : python experiments/mesurer.py --mode sans_agent --depuis 2026-12-15T09:00:00
+            ajouter --exclure "2026-12-14T00:10:01=raison" pour écarter un essai non conforme au protocole
 Sortie    : tableau dans le terminal + experiments/mesures_<mode>.csv
 """
 import argparse
@@ -24,7 +25,8 @@ DOSSIER = Path(__file__).resolve().parent
 JOURNAL = DOSSIER / "incidents.csv"
 PAS = 5                       # secondes : pas de lecture de l'historique (les règles sont évaluées toutes les 15 s)
 FENETRE_MAX = timedelta(minutes=30)
-REPARATIONS = {"reparation", "lancement"}   # retablir (CHAOS_MODE=aucun) ou retour au trafic normal
+# action qui supprime la cause : retablir (CHAOS_MODE=aucun), ou retour au trafic normal pour la dérive
+REPARATION = {"derive": "lancement"}        # pour les autres pannes : "reparation" ; crash : aucune
 
 
 def date_utc(texte: str) -> datetime:
@@ -44,16 +46,22 @@ def instants_firing(prometheus: str, alerte: str, debut: datetime, fin: datetime
     return [datetime.fromtimestamp(float(t), UTC) for t, _ in resultat[0]["values"]]
 
 
-def mesurer(prometheus: str, lignes: list[dict], i: int) -> dict:
+def mesurer(prometheus: str, lignes: list[dict], i: int, exclues: dict[str, str]) -> dict:
     injection = lignes[i]
     debut = date_utc(injection["horodatage_utc"])
+    maintenant = datetime.now(UTC)
     suivantes = [date_utc(ligne["horodatage_utc"]) for ligne in lignes[i + 1:] if ligne["evenement"] == "injection"]
-    fin = min([debut + FENETRE_MAX, *suivantes[:1]])
+    fin = min([debut + FENETRE_MAX, maintenant, *suivantes[:1]])
     mesure = {"injection_utc": f"{debut:%Y-%m-%d %H:%M:%S}", "scenario": injection["scenario"],
               "alerte": injection["alerte_attendue"], "mttd_s": "", "mttr_s": "", "reparation_s": "", "statut": ""}
 
-    reparation = next((date_utc(ligne["horodatage_utc"]) for ligne in lignes[i + 1:]
-                       if ligne["evenement"] in REPARATIONS and debut < date_utc(ligne["horodatage_utc"]) < fin), None)
+    if f"{debut:%Y-%m-%dT%H:%M:%S}" in exclues:
+        mesure["statut"] = f"écartée : {exclues[f'{debut:%Y-%m-%dT%H:%M:%S}']}"
+        return mesure
+    evenement = REPARATION.get(injection["scenario"], "reparation")
+    reparation = None if injection["scenario"] == "crash" else next(
+        (date_utc(ligne["horodatage_utc"]) for ligne in lignes[i + 1:]
+         if ligne["evenement"] == evenement and debut < date_utc(ligne["horodatage_utc"]) < fin), None)
     if reparation:
         mesure["reparation_s"] = round((reparation - debut).total_seconds())
 
@@ -72,7 +80,8 @@ def mesurer(prometheus: str, lignes: list[dict], i: int) -> dict:
     if fin_alerte is None and apres[-1] < fin - timedelta(seconds=2 * PAS):
         fin_alerte = apres[-1] + timedelta(seconds=PAS)
     if fin_alerte is None:
-        mesure["statut"] = "détectée, pas rétablie dans la fenêtre"
+        encore = fin == maintenant
+        mesure["statut"] = "en cours : alerte encore active" if encore else "détectée, pas rétablie dans la fenêtre"
         return mesure
     mesure["mttr_s"] = round((fin_alerte - debut).total_seconds())
     mesure["statut"] = "ok"
@@ -83,12 +92,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="MTTD / MTTR depuis incidents.csv et Prometheus.")
     parser.add_argument("--mode", default="sans_agent", help="étiquette des mesures : sans_agent ou avec_agent")
     parser.add_argument("--depuis", type=date_utc, help="ignorer les injections avant cette date (UTC)")
+    parser.add_argument("--exclure", action="append", default=[], metavar="DATE=RAISON",
+                        help="écarter une injection, ex. 2026-12-14T00:10:01=panne modifiée hors journal")
     parser.add_argument("--prometheus", default="http://localhost:9090")
     args = parser.parse_args()
+    exclues = dict(e.split("=", 1) for e in args.exclure)
 
     with JOURNAL.open(encoding="utf-8") as f:
         lignes = list(csv.DictReader(f))
-    mesures = [mesurer(args.prometheus, lignes, i) for i, ligne in enumerate(lignes)
+    mesures = [mesurer(args.prometheus, lignes, i, exclues) for i, ligne in enumerate(lignes)
                if ligne["evenement"] == "injection" and ligne["alerte_attendue"]
                and (args.depuis is None or date_utc(ligne["horodatage_utc"]) >= args.depuis)]
 

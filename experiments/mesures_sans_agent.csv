@@ -1,0 +1,16 @@
+mode,injection_utc,scenario,alerte,mttd_s,mttr_s,reparation_s,statut
+sans_agent,2026-12-13 23:41:33,crash,PodRestarting,20,305,,ok
+sans_agent,2026-12-13 23:56:25,crash,PodRestarting,25,,,"détectée, pas rétablie dans la fenêtre"
+sans_agent,2026-12-13 23:57:43,crash,PodRestarting,,,,exclue : alerte déjà active
+sans_agent,2026-12-14 00:04:20,erreurs,HighErrorRate,105,240,130,ok
+sans_agent,2026-12-14 00:08:37,cpu,HighLatencyP95,,,,non détectée
+sans_agent,2026-12-14 00:10:01,cpu,HighLatencyP95,,,,"écartée : panne cpu deja active, CHAOS_CPU_S modifie hors journal"
+sans_agent,2026-12-14 10:53:23,cpu,HighLatencyP95,,,,écartée : panne cpu deja active depuis la nuit
+sans_agent,2026-12-14 10:59:02,memoire,PodOOMKilled,95,305,272,ok
+sans_agent,2026-12-14 12:40:36,derive,DataDrift,220,745,504,ok
+sans_agent,2026-12-14 20:03:17,crash,PodRestarting,20,305,,ok
+sans_agent,2026-12-14 20:09:30,crash,PodRestarting,35,,,"détectée, pas rétablie dans la fenêtre"
+sans_agent,2026-12-14 20:12:28,crash,PodRestarting,,,,exclue : alerte déjà active
+sans_agent,2026-12-14 20:21:15,crash,PodRestarting,,,,"écartée : CrashLoopBackOff, meme Pod tue 4 fois en 18 min"
+sans_agent,2026-12-14 20:30:24,erreurs,HighErrorRate,105,255,127,ok
+sans_agent,2026-12-15 09:32:22,cpu,HighLatencyP95,120,360,257,ok

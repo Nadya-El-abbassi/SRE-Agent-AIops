@@ -1,0 +1,41 @@
+horodatage_utc,scenario,evenement,alerte_attendue,details
+2026-12-13T23:41:33+00:00,crash,injection,PodRestarting,pod=skypulse-api-7f7cfdcb5c-22w4b
+2026-12-13T23:56:25+00:00,crash,injection,PodRestarting,pod=skypulse-api-7f7cfdcb5c-22w4b
+2026-12-13T23:57:43+00:00,crash,injection,PodRestarting,pod=skypulse-api-7f7cfdcb5c-22w4b
+2026-12-14T00:04:20+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T00:04:37+00:00,erreurs,deploye,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T00:06:30+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-14T00:06:42+00:00,retablir,deploye,,CHAOS_MODE=aucun
+2026-12-14T00:08:37+00:00,cpu,injection,HighLatencyP95,CHAOS_MODE=cpu
+2026-12-14T00:08:55+00:00,cpu,deploye,HighLatencyP95,CHAOS_MODE=cpu
+2026-12-14T00:10:01+00:00,cpu,injection,HighLatencyP95,CHAOS_MODE=cpu
+2026-12-14T00:10:01+00:00,cpu,deploye,HighLatencyP95,CHAOS_MODE=cpu
+2026-12-14T10:53:23+00:00,cpu,injection,HighLatencyP95,CHAOS_MODE=cpu
+2026-12-14T10:53:23+00:00,cpu,deploye,HighLatencyP95,CHAOS_MODE=cpu
+2026-12-14T10:56:11+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-14T10:56:33+00:00,retablir,deploye,,CHAOS_MODE=aucun
+2026-12-14T10:59:02+00:00,memoire,injection,PodOOMKilled,CHAOS_MODE=memoire
+2026-12-14T10:59:19+00:00,memoire,deploye,PodOOMKilled,CHAOS_MODE=memoire
+2026-12-14T11:03:34+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-14T11:03:46+00:00,retablir,deploye,,CHAOS_MODE=aucun
+2026-12-14T12:35:53+00:00,trafic,lancement,,PROFIL=normal DUREE_S=900
+2026-12-14T12:40:36+00:00,derive,injection,DataDrift,PROFIL=derive DUREE_S=900
+2026-12-14T12:49:00+00:00,trafic,lancement,,PROFIL=normal DUREE_S=900
+2026-12-14T19:59:14+00:00,trafic,lancement,,PROFIL=normal DUREE_S=900
+2026-12-14T20:03:17+00:00,crash,injection,PodRestarting,pod=skypulse-api-5db5545c49-jkv6k
+2026-12-14T20:09:22+00:00,trafic,lancement,,PROFIL=normal DUREE_S=900
+2026-12-14T20:09:30+00:00,crash,injection,PodRestarting,pod=skypulse-api-5db5545c49-jkv6k
+2026-12-14T20:12:20+00:00,trafic,lancement,,PROFIL=normal DUREE_S=900
+2026-12-14T20:12:28+00:00,crash,injection,PodRestarting,pod=skypulse-api-5db5545c49-jkv6k
+2026-12-14T20:18:43+00:00,trafic,lancement,,PROFIL=normal DUREE_S=900
+2026-12-14T20:21:15+00:00,crash,injection,PodRestarting,pod=skypulse-api-5db5545c49-jkv6k
+2026-12-14T20:27:48+00:00,trafic,lancement,,PROFIL=normal DUREE_S=900
+2026-12-14T20:30:24+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T20:30:41+00:00,erreurs,deploye,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-14T20:32:31+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-14T20:32:49+00:00,retablir,deploye,,CHAOS_MODE=aucun
+2026-12-15T09:29:57+00:00,trafic,lancement,,PROFIL=normal DUREE_S=900
+2026-12-15T09:32:22+00:00,cpu,injection,HighLatencyP95,CHAOS_MODE=cpu
+2026-12-15T09:32:46+00:00,cpu,deploye,HighLatencyP95,CHAOS_MODE=cpu
+2026-12-15T09:36:39+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-15T09:37:04+00:00,retablir,deploye,,CHAOS_MODE=aucun
