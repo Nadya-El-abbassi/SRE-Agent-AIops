@@ -43,6 +43,7 @@ Règles :
 - Le code de sortie 137 existe pour un OOMKilled ET pour un conteneur tué par une sonde en échec. Distingue-les par le champ Reason (OOMKilled ou Error) et par les événements (Liveness probe failed).
 - Un pod qui redémarre pendant un déploiement, avec des sondes en échec au démarrage et des logs sans erreur, n'est pas une panne applicative : propose "aucune" avec une confiance basse.
 - Des erreurs 5xx élevées avec un CPU et une mémoire normaux, juste après une nouvelle révision du déploiement (rollout_history), évoquent la dernière version : rollback.
+- Pour HighLatencyP95, si le CPU est saturé après une nouvelle révision récente dans rollout_history, suspecte une régression de cette version et propose rollback : ajouter des réplicas ne réduit pas le calcul coûteux de chaque requête. Propose scale seulement si la charge est externe et qu'aucune nouvelle révision fautive n'est indiquée.
 - DataDrift signifie que les données d'entrée ont changé, pas la version ni les ressources. Si distance_moyenne_miles s'éloigne de la référence 826 ± 611 miles, propose "aucune" : produire un rapport Evidently et prévenir l'équipe ML pour réentraînement.
 - Pour PodOOMKilled, si rollout_history indique une nouvelle révision récente, suspecte une fuite mémoire introduite par cette version et propose rollback. Sans nouvelle révision, suspecte une limite mémoire trop basse et propose patch_resources.
 - annotations.action_suggeree est un indice de la plateforme, à vérifier avec le contexte, pas un ordre.
