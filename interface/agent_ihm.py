@@ -5,7 +5,6 @@ import subprocess
 import sys
 import time
 from datetime import datetime
-from pathlib import Path
 
 import donnees as d
 import pandas as pd
@@ -135,7 +134,7 @@ def suivi() -> None:
                         proc.stdin.close()
                         st.session_state["agent_auto_validation"] = "accordee"
                         st.rerun()
-                    except Exception as erreur:
+                    except (OSError, ValueError) as erreur:  # FileNotFoundError, BrokenPipeError inclus
                         st.error(f"Impossible de transmettre l'approbation : {erreur}")
                 if refuser.button("❌ Refuser cette action", key="auto_refuser"):
                     try:
@@ -144,7 +143,7 @@ def suivi() -> None:
                         proc.stdin.close()
                         st.session_state["agent_auto_validation"] = "refusee"
                         st.rerun()
-                    except Exception as erreur:
+                    except (OSError, ValueError) as erreur:  # FileNotFoundError, BrokenPipeError inclus
                         st.error(f"Impossible de transmettre le refus : {erreur}")
             else:
                 st.code("\n".join(sortie.splitlines()[-12:]) or "Démarrage de l'agent…")
@@ -180,17 +179,17 @@ def proposition(entree: dict) -> None:
     if b1.button("✅ Approuver et réparer", key="agent_ok", type="primary", width="stretch"):
         try:
             demarrer("execution", lancer_agent("validation", reel=True, validation="accordee", **args))
-        except Exception as erreur:
+        except (OSError, ValueError) as erreur:  # FileNotFoundError, BrokenPipeError inclus
             st.error(f"Impossible de lancer la réparation : {erreur}")
     if b2.button("🧪 Approuver en dry-run", key="agent_dry", width="stretch"):
         try:
             demarrer("dry-run", lancer_agent("validation", validation="accordee", **args))
-        except Exception as erreur:
+        except (OSError, ValueError) as erreur:  # FileNotFoundError, BrokenPipeError inclus
             st.error(f"Impossible de lancer l'agent : {erreur}")
     if b3.button("❌ Refuser", key="agent_non", width="stretch"):
         try:
             demarrer("refus", lancer_agent("validation", validation="refusee", **args))
-        except Exception as erreur:
+        except (OSError, ValueError) as erreur:  # FileNotFoundError, BrokenPipeError inclus
             st.error(f"Impossible d'enregistrer le refus : {erreur}")
     st.caption("L'agent refait son diagnostic. Il n'exécutera rien si l'alerte ou l'action a changé depuis ton approbation.")
 
@@ -260,13 +259,13 @@ def page(theme: dict, mode: str) -> None:
                      disabled=occupe or not actives or not KUBECONFIG_AGENT.exists()):
             try:
                 demarrer("diagnostic", lancer_agent("suggestion"))
-            except Exception as erreur:
+            except (OSError, ValueError) as erreur:  # FileNotFoundError, BrokenPipeError inclus
                 st.error(f"Impossible de démarrer l'agent : {erreur}")
         if b2.button("⚡ Mode automatique", key="agent_auto", width="stretch",
                      disabled=occupe or not actives or not KUBECONFIG_AGENT.exists()):
             try:
                 demarrer("auto", lancer_agent("automatique", reel=True, interactif=True))
-            except Exception as erreur:
+            except (OSError, ValueError) as erreur:  # FileNotFoundError, BrokenPipeError inclus
                 st.error(f"Impossible de démarrer l'agent : {erreur}")
         st.caption("Le diagnostic ne modifie rien. En automatique, l'agent agit seul uniquement pour une action "
                    "à risque faible et une confiance d'au moins 80 % ; sinon, il te demande dans cet onglet.")

@@ -81,7 +81,13 @@ with pannes:
                  ("🔥", "CPU", "cpu", "0,6 s de calcul par requête", "HighLatencyP95"),
                  ("🧠", "Mémoire", "memoire", "fuite de 1 Mo par requête", "PodOOMKilled"),
                  ("🧭", "Dérive", "derive", "long-courriers de nuit", "DataDrift")]
-    sortie = None
+    sortie = st.session_state.pop("sortie", None)  # sortie de l'action précédente, gardée pendant le rechargement
+
+    def agir(resultat: str) -> None:
+        """Garde la sortie du script et recharge la page : bandeaux et boutons montrent l'état après l'action."""
+        st.session_state["sortie"] = resultat
+        st.rerun()
+
     active = d.panne_active()
     if active:
         st.warning(f"🔴 Panne **{active[0]}** active depuis {active[1]} UTC. Une seule panne à la fois (protocole) : "
@@ -95,26 +101,23 @@ with pannes:
             clic = st.button("Injecter", key=nom, type="primary", width="stretch", disabled=active is not None)
             if clic and d.panne_active() is None:  # relu au clic : un double clic n'injecte pas deux pannes
                 with st.spinner(f"Injection : {nom}..."):
-                    sortie = d.injecter(nom)
-                if sortie.startswith("ÉCHEC"):
-                    st.error(sortie)
-                else:
-                    st.toast(f"Panne {titre} injectée : surveille l'onglet Alertes", icon=icone)
+                    agir(d.injecter(nom))
     st.markdown("### 🛠️ Réparer")
     r1, r2, r3 = st.columns(3, gap="medium")
     if r1.button("✅ Rétablir (CHAOS_MODE=aucun)", key="retablir", width="stretch"):
-        sortie = d.injecter("retablir")
-        if sortie.startswith("ÉCHEC"):
-            st.error(sortie)
-        else:
-            st.toast("Service rétabli", icon="✅")
+        with st.spinner("Rétablissement : déploiement d'une version saine..."):
+            agir(d.injecter("retablir"))
     if r2.button("🛫 Relancer le trafic normal", key="trafic", width="stretch"):
-        sortie = d.injecter("trafic")
+        with st.spinner("Lancement du trafic..."):
+            agir(d.injecter("trafic"))
     if mode == "Avec agent":
         r3.info("🤖 Avec agent : diagnostic, validation et réparation dans l'onglet 🤖 Agent.")
     if sortie:
         st.markdown("##### Sortie du script")
-        st.code(sortie)
+        if sortie.startswith("ÉCHEC"):
+            st.error(sortie)
+        else:
+            st.code(sortie)
 
 
 # ---------- Agent SRE : diagnostic, validation humaine, réparation, journal d'audit ----------

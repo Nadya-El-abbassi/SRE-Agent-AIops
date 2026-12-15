@@ -25,7 +25,8 @@ from evidently.presets import DataDriftPreset
 
 RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE / "service"))
-from api.features import CATEGORICAL, NUMERIC, build_features  # noqa: E402  (mêmes formules que l'API)
+# import après sys.path : mêmes formules que l'API
+from api.features import CATEGORICAL, NUMERIC, build_features
 
 warnings.filterwarnings("ignore")  # avertissements numériques de scipy, sans effet sur le résultat
 
