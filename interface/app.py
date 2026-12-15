@@ -5,6 +5,7 @@ Lancement (depuis la racine du dépôt, port-forward Prometheus 9090 et Grafana 
 """
 from datetime import UTC, datetime
 
+import agent_ihm as ag
 import donnees as d
 import plotly.express as px
 import plotly.graph_objects as go
@@ -38,8 +39,8 @@ def lire_mesures():
     return mes, (mes[mes["statut"] == "ok"] if not mes.empty else mes)
 
 
-accueil, pannes, alertes, supervision, incidents = st.tabs(
-    ["🛫 Accueil", "⚡ Pannes", "🚨 Alertes", "📈 Supervision", "📋 Incidents"])
+accueil, pannes, onglet_agent, alertes, supervision, incidents = st.tabs(
+    ["🛫 Accueil", "⚡ Pannes", "🤖 Agent", "🚨 Alertes", "📈 Supervision", "📋 Incidents"])
 
 # ---------- Accueil : cartes et tableau des départs actualisés toutes les 10 s ----------
 with accueil:
@@ -95,20 +96,30 @@ with pannes:
             if clic and d.panne_active() is None:  # relu au clic : un double clic n'injecte pas deux pannes
                 with st.spinner(f"Injection : {nom}..."):
                     sortie = d.injecter(nom)
-                st.toast(f"Panne {titre} injectée : surveille l'onglet Alertes", icon=icone)
+                if sortie.startswith("ÉCHEC"):
+                    st.error(sortie)
+                else:
+                    st.toast(f"Panne {titre} injectée : surveille l'onglet Alertes", icon=icone)
     st.markdown("### 🛠️ Réparer")
     r1, r2, r3 = st.columns(3, gap="medium")
     if r1.button("✅ Rétablir (CHAOS_MODE=aucun)", key="retablir", width="stretch"):
         sortie = d.injecter("retablir")
-        st.toast("Service rétabli", icon="✅")
+        if sortie.startswith("ÉCHEC"):
+            st.error(sortie)
+        else:
+            st.toast("Service rétabli", icon="✅")
     if r2.button("🛫 Relancer le trafic normal", key="trafic", width="stretch"):
         sortie = d.injecter("trafic")
-    if mode == "Avec agent" and r3.button("🤖 Lancer l'agent sur l'alerte active", key="agent", width="stretch"):
-        with st.spinner("L'agent analyse l'alerte (dry-run)..."):
-            sortie = d.agent()
+    if mode == "Avec agent":
+        r3.info("🤖 Avec agent : diagnostic, validation et réparation dans l'onglet 🤖 Agent.")
     if sortie:
         st.markdown("##### Sortie du script")
         st.code(sortie)
+
+
+# ---------- Agent SRE : diagnostic, validation humaine, réparation, journal d'audit ----------
+with onglet_agent:
+    ag.page(theme, mode)
 
 # ---------- Alertes : rafraîchies toutes les 5 s ----------
 with alertes:
