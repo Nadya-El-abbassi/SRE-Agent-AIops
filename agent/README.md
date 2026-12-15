@@ -1,208 +1,178 @@
 # Agent SRE / AIOps
 
-Agent de supervision qui reçoit une alerte sur un service d'inférence ML (`skypulse`, déployé sur Kubernetes), corrèle le contexte, diagnostique la cause avec un LLM, puis suggère ou applique une remédiation selon un niveau d'autonomie, avec garde-fous et journal d'audit.
+Agent de supervision du service d'inférence ML `skypulse` sur Kubernetes. Il collecte le contexte d'une alerte, diagnostique sa cause avec un LLM, puis suggère ou exécute une action autorisée selon le niveau d'autonomie choisi.
 
-> **État actuel** : le cœur de l'agent est opérationnel. La collecte du contexte et la vérification finale sont encore simulées (fausses alertes JSON), et les actions sont construites en `dry-run` sans être lancées. Voir la section [Limites actuelles](#limites-actuelles).
+> **État actuel** : collecte réelle depuis Prometheus et Kubernetes, exécution contrôlée des actions, vérification du rétablissement et calcul des métriques d'incident sont opérationnels. Les alertes JSON permettent aussi de travailler sans cluster.
 
 ---
 
 ## 1. Chaîne de traitement
-![pipeline:](screens/workflow.png)
 
+![Pipeline de traitement](screens/workflow.png)
 
-| Étape | Rôle |
+| Nœud | Rôle |
 |---|---|
-| `recevoir_alerte` | Enregistre l'arrivée de l'alerte dans la chronologie |
-| `collecter_contexte` | Rassemble métriques, logs, `describe`, événements (stub : lit le JSON) |
-| `diagnostiquer` | Envoie l'alerte et le contexte au LLM, reçoit cause, confiance, action |
-| `decider` | Applique le niveau d'autonomie, la table de risque et le seuil de confiance |
-| `attendre_validation` | Demande l'accord d'un opérateur au terminal (refus par défaut) |
-| `executer` | Construit la commande `kubectl` en `dry-run` (stub : non lancée) |
-| `verifier` | Vérifie le retour à la normale (stub) |
-| `rapport` | Produit le rapport d'incident et écrit le journal d'audit |
-
----
+| `recevoir_alerte` | Enregistre l'arrivée de l'alerte dans la chronologie. |
+| `collecter_contexte` | Lit les métriques Prometheus et le contexte Kubernetes, ou utilise le JSON simulé. |
+| `diagnostiquer` | Envoie l'alerte et son contexte au LLM, puis valide sa réponse avec Pydantic. |
+| `decider` | Applique le niveau d'autonomie et la table de risque définie dans le code. |
+| `attendre_validation` | Demande l'approbation d'un opérateur au terminal ; le refus est la valeur par défaut. |
+| `executer` | Lance uniquement une action du catalogue, en dry-run par défaut. |
+| `verifier` | En mode réel, attend deux lectures saines consécutives avant de confirmer le rétablissement. |
+| `rapport` | Génère un rapport Markdown et ajoute une entrée au journal d'audit. |
 
 ## 2. Structure du dossier
 
-```
+```text
 agent/
 ├── agent/
-│   ├── __init__.py
-│   ├── state.py      # état partagé entre les nœuds
-│   ├── nodes.py      # une fonction par étape
-│   ├── graph.py      # assemblage LangGraph et branches
-│   ├── llm.py        # appel Groq, prompt, validation Pydantic, plan B
-│   ├── actions.py    # catalogue d'actions et table de risque
-│   └── audit.py      # journal d'audit append-only
-├── fake_alerts/
-│   ├── oomkilled.json
-│   ├── high_error_rate.json
-│   └── high_latency.json
-├── audit/            # audit.jsonl (ignoré par Git)
-├── main.py           # lanceur en ligne de commande
-├── requirements.txt
-├── .env.example
-└── README.md
+│   ├── state.py                 # état partagé entre les nœuds
+│   ├── graph.py                 # assemblage LangGraph et branches
+│   ├── nodes.py                 # collecte, diagnostic, décision, exécution, rapport
+│   ├── llm.py                   # prompt Groq, validation Pydantic et plan B
+│   ├── actions.py               # liste blanche des actions et risques
+│   ├── executor.py              # lancement contrôlé de kubectl
+│   ├── prometheus_client.py     # alertes et métriques Prometheus
+│   ├── kube_client.py           # lecture des pods, événements, logs et historique
+│   ├── incidents.py             # corrélation avec experiments/incidents.csv
+│   ├── verification.py          # vérification du retour à la normale
+│   ├── metrics.py               # MTTD, prise en charge et MTTR
+│   ├── reporting.py             # rapports Markdown
+│   └── audit.py                 # journal d'audit append-only
+├── fake_alerts/                 # scénarios sans cluster, dont data_drift.json
+├── audit/                       # audit.jsonl, ignoré par Git
+├── reports/                     # rapports Markdown générés
+├── dashboard.py                 # tableau de bord Streamlit
+├── main.py                      # modes fichier, prometheus et surveiller
+├── .env.example                 # modèle de configuration sans secret
+└── requirements.txt
 ```
 
-### `agent/state.py`
+Le graphe LangGraph partage un `AgentState` entre les nœuds. Après le diagnostic, il suggère, attend une validation ou exécute une action selon la décision calculée.
 
-Définit l'état (`AgentState`) qui circule entre les nœuds. Chaque nœud lit l'état, ajoute son information et le rend.
+## 3. Diagnostic par LLM
 
-| Champ | Renseigné par | Contenu |
+- **Fournisseur** : Groq ; modèle configurable avec `GROQ_MODEL`.
+- **Entrée** : alerte et contexte en JSON.
+- **Sortie** : objet JSON strict validé par Pydantic, avec cause, confiance, action et risque.
+- **Plan B** : en l'absence de clé, en cas d'échec API ou de réponse invalide, l'agent propose `aucune` et n'agit pas.
+- **Règles métier** : DataDrift conduit à ne pas redémarrer le service et à conseiller un rapport Evidently ; un OOMKilled après une nouvelle révision suggère un rollback, sinon un ajustement des ressources.
+
+Le prompt demande au modèle de s'appuyer uniquement sur les éléments fournis et de réduire sa confiance lorsque la collecte est partielle ou ambiguë. Le risque final est imposé par le catalogue, pas par le LLM.
+
+## 4. Actions et garde-fous
+
+| Action | Effet | Risque | Dry-run |
+|---|---|---|---|
+| `scale` | Passe le déploiement à trois réplicas. | faible | `kubectl scale` avec `--dry-run=server` |
+| `rollout_restart` | Redémarre le déploiement. | faible | Patch serveur équivalent, pas la commande de redémarrage elle-même. |
+| `rollback` | Revient à la révision précédente. | moyen | `kubectl rollout undo` avec `--dry-run=server` |
+| `patch_resources` | Augmente la limite mémoire à 1 GiB. | moyen | `kubectl set resources` avec `--dry-run=server` |
+
+Garde-fous :
+
+- Liste blanche : seule une action du catalogue peut être lancée.
+- Le dry-run serveur est le mode par défaut.
+- Le mode réel demande `--reel` et une approbation humaine pour les actions qui l'exigent.
+- L'exécution automatique est limitée aux actions à faible risque et à une confiance d'au moins `0.80`.
+- Le rôle Kubernetes `sre-agent` restreint les ressources, les verbes et le namespace accessibles.
+- Chaque traitement est ajouté au journal d'audit.
+
+## 5. Niveaux d'autonomie
+
+1. `suggestion` : affiche une recommandation sans exécuter d'action.
+2. `validation` : demande l'approbation de l'opérateur.
+3. `automatique` : exécute seulement une action à faible risque avec une confiance suffisante.
+
+`aucune` conduit toujours à une suggestion, sans commande Kubernetes.
+
+## 6. Audit et métriques
+
+`audit/audit.jsonl` reçoit une ligne JSON par incident. Les entrées comprennent notamment l'alerte, le diagnostic, la décision, la validation, l'action, le mode d'exécution, le scénario d'injection et les métriques.
+
+Les rapports sont écrits dans `reports/`. Les temps sont définis ainsi :
+
+- **MTTD** : injection de la panne → première détection Prometheus (`activeAt`, début de l'état pending).
+- **Prise en charge** : `activeAt` → lancement de l'agent. Cette durée inclut le délai `for` de la règle Prometheus.
+- **MTTR réel** : injection de la panne → retour à la normale confirmé.
+
+Le temps de rétablissement réel est confirmé par deux lectures saines successives, espacées de 15 secondes, avec une limite de dix minutes. Les seuils sont 5 % pour le taux 5xx et 500 ms pour le p95. Pour les alertes de pods, les pods doivent être prêts et les redémarrages ne doivent pas augmenter.
+
+Les injections horodatées par `chaos/injecter.py` sont corrélées à `experiments/incidents.csv`. Les réparations réelles réussies par l'agent y sont également ajoutées.
+
+## 7. Alertes simulées
+
+| Fichier | Scénario | Réponse attendue |
 |---|---|---|
-| `alert` | `main.py` | Nom, gravité, labels (pod, deployment, namespace), `fired_at` |
-| `context` | `main.py`, `collecter_contexte` | Métriques, logs, describe, événements |
-| `autonomy_level` | `main.py` | `suggestion`, `validation` ou `automatique` |
-| `diagnosis` | `diagnostiquer`, `decider` | `cause_probable`, `confiance`, `action_proposee`, `risque` |
-| `decision` | `decider` | `suggerer`, `attendre_validation` ou `executer` |
-| `validation` | `attendre_validation` | `accordee` ou `refusee` |
-| `action_result` | `executer` | Commande préparée |
-| `verified` | `verifier` | Retour à la normale constaté |
-| `report` | `rapport` | Texte du rapport d'incident |
-| `timeline` | tous les nœuds | Lignes horodatées pour la chronologie |
-
-### `agent/graph.py`
-
-Relie les nœuds. Deux types de liens :
-
-- `add_edge` : lien fixe (après A, toujours B).
-- `add_conditional_edges` : le chemin dépend d'une valeur de l'état. Deux points de branchement : après `decider` (selon `decision`) et après `attendre_validation` (selon `validation`).
-
----
-
-## 3. Diagnostic par LLM (`agent/llm.py`)
-
-- **Fournisseur** : Groq. **Modèle** : défini par `GROQ_MODEL` dans `.env` (actuellement `openai/gpt-oss-120b`).
-- **Entrée** : l'alerte et son contexte, en JSON.
-- **Sortie** : un objet JSON strict, validé par Pydantic (`DiagnosisModel`) :
-
-```json
-{"cause_probable": "...", "confiance": 0.85, "action_proposee": "rollback", "risque": "moyen"}
-```
-
-- **Température 0** pour des réponses reproductibles.
-- **Prompt système** : rôle d'ingénieur SRE, liste fermée des actions possibles, interdiction d'inventer des éléments absents du contexte, consigne de baisser la confiance si les indices sont ambigus.
-- **Plan B** : si la clé est absente, si l'API échoue ou si la réponse est invalide, l'agent renvoie un diagnostic de repli (`confiance` 0, `action_proposee` `aucune`, `risque` `eleve`). Il ne plante pas et n'agit jamais seul dans ce cas.
-
-> Les modèles gratuits Groq sont retirés régulièrement. Le nom du modèle est dans `.env` pour pouvoir le changer sans toucher au code. Le modèle `llama-3.3-70b-versatile`, utilisé au départ, a été arrêté le 16 août 2026.
-
----
-
-## 4. Catalogue d'actions et garde-fous (`agent/actions.py`)
-
-Principe : **le LLM propose, le code décide**. Le risque n'est pas celui annoncé par le LLM : il vient d'une table fixe.
-
-| Action | Commande (dry-run) | Réversible | Risque |
-|---|---|---|---|
-| `scale` | `kubectl scale deployment/<dep> --replicas=3 -n <ns>` | oui | faible |
-| `rollout_restart` | `kubectl rollout restart deployment/<dep> -n <ns>` | oui | faible |
-| `rollback` | `kubectl rollout undo deployment/<dep> -n <ns>` | oui | moyen |
-| `patch_resources` | `kubectl set resources deployment/<dep> --limits=memory=1Gi -n <ns>` | oui | moyen |
-
-Garde-fous en place :
-
-- **Liste blanche** : toute action absente du catalogue est refusée (`ValueError`) et classée en risque `eleve`.
-- **Dry-run** : toutes les commandes portent `--dry-run=server`.
-- **Seuil de confiance** : l'exécution automatique exige une confiance supérieure ou égale à `0.80` (`SEUIL_CONFIANCE_AUTO`).
-- **Validation humaine** : refus par défaut (Entrée seule = non, absence de terminal = non).
-- **Journal d'audit** : chaque incident est tracé, quelle que soit l'issue.
-
----
-
-## 5. Les trois niveaux d'autonomie
-
-![pipeline:](screens/comportement.png)
-Règle de décision (`decider`) :
-
-1. Si l'action est `aucune` ou si le niveau est `suggestion` : suggérer.
-2. Sinon, si le niveau est `automatique`, que le risque du catalogue est `faible` et que la confiance atteint le seuil : exécuter.
-3. Sinon : attendre la validation humaine.
-
-Résultats observés avec le vrai LLM, en mode `automatique` :
-
-| Alerte | Action | Risque | Décision |
-|---|---|---|---|
-| `HighLatencyP95` | `scale` | faible | exécute seul (confiance 80 %) |
-| `HighErrorRate` | `rollback` | moyen | attend validation |
-| `PodOOMKilled` | `patch_resources` | moyen | attend validation |
-
----
-
-## 6. Journal d'audit (`agent/audit.py`)
-
-Fichier `audit/audit.jsonl` : **une ligne JSON par incident**, en ajout uniquement.
-
-| Champ | Contenu |
-|---|---|
-| `horodatage` | Date UTC ISO 8601 |
-| `alerte`, `pod` | Alerte traitée et pod concerné |
-| `niveau_autonomie` | Niveau utilisé |
-| `diagnostic` | Cause, confiance, action, risque |
-| `decision` | `suggerer`, `attendre_validation` ou `executer` |
-| `validation` | `accordee`, `refusee` ou `null` |
-| `operateur` | Utilisateur système ayant validé, `null` sinon |
-| `action` | Commande préparée, `null` sinon |
-
-Une exécution automatique se reconnaît à `decision: executer` avec `validation: null` et `operateur: null`.
-
-Le fichier est écrit en UTF-8. Sous PowerShell, le lire avec `Get-Content audit\audit.jsonl -Encoding UTF8` pour éviter les accents mal affichés. Le dossier `audit/` est dans le `.gitignore`.
-
----
-
-## 7. Fausses alertes (`fake_alerts/`)
-
-Chaque fichier contient `alert` (ce que Prometheus enverrait) et `context` (ce que l'agent collectera plus tard). Elles permettent de développer sans la plateforme.
-
-| Fichier | Scénario | Indices | Action attendue |
-|---|---|---|---|
-| `oomkilled.json` | Limite mémoire trop basse | `OOMKilled`, code 137, mémoire proche de la limite | `patch_resources` |
-| `high_error_rate.json` | Mauvaise version du modèle | 5xx après déploiement v2.1.0, erreur de nombre de features | `rollback` |
-| `high_latency.json` | CPU saturé | CPU à 97 %, file d'attente, aucune erreur | `scale` |
-
----
+| `fake_alerts/high_error_rate.json` | Erreurs 5xx après un déploiement | `rollback` |
+| `fake_alerts/high_latency.json` | Saturation CPU | `scale` |
+| `fake_alerts/oomkilled.json` | Limite mémoire atteinte | `patch_resources`, sauf nouvelle révision récente |
+| `fake_alerts/data_drift.json` | Dérive des données d'entrée | `aucune` et conseil Evidently/équipe ML |
 
 ## 8. Installation et utilisation
+
+Dans PowerShell :
 
 ```powershell
 cd agent
 python -m venv .venv
-.venv\Scripts\Activate.ps1
+.\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-copy .env.example .env        # puis renseigner GROQ_API_KEY
+Copy-Item .env.example .env
 ```
 
-Contenu de `.env` (jamais commité) :
+Renseigne `GROQ_API_KEY` dans `.env`. Ne committe jamais `.env` ni `agent.kubeconfig`.
 
-```
-GROQ_API_KEY=gsk_...
-GROQ_MODEL=openai/gpt-oss-120b
-```
+Variables facultatives : `GROQ_MODEL`, `PROMETHEUS_URL`, `SRE_NAMESPACE`, `SRE_DEPLOYMENT`, `SRE_CONTAINER`, `SRE_SELECTOR` et `SRE_VERIF_TIMEOUT` (délai de vérification, 600 secondes par défaut).
 
-Lancement : `python main.py <fichier_alerte> <niveau>`
+Exemples depuis `agent/` :
 
 ```powershell
 python main.py fake_alerts/high_latency.json automatique
-python main.py fake_alerts/high_error_rate.json validation
-python main.py fake_alerts/oomkilled.json suggestion
+python main.py fake_alerts/data_drift.json validation
+python main.py prometheus validation                 # dry-run par défaut
+python main.py prometheus validation --reel          # exécution réelle après approbation
+python main.py surveiller validation --reel           # surveillance toutes les 15 s
 ```
 
----
+Pour les alertes réelles, laisse Prometheus accessible, par exemple avec un port-forward dans un terminal séparé :
+
+```powershell
+kubectl port-forward -n monitoring svc/kps-kube-prometheus-stack-prometheus 9090:9090
+```
+
+### Utiliser l'identité RBAC de l'agent
+
+Depuis la racine du dépôt, avec le kubeconfig administrateur :
+
+```powershell
+kubectl apply -f k8s/03-rbac-agent.yaml
+.\k8s\verifier-rbac-agent.ps1
+.\k8s\kubeconfig-agent.ps1
+```
+
+Le dernier script crée `agent.kubeconfig` avec un jeton valable 24 heures. Dans le terminal dédié à l'agent :
+
+```powershell
+$env:KUBECONFIG = (Resolve-Path ..\agent.kubeconfig).Path
+cd agent
+.\.venv\Scripts\Activate.ps1
+python main.py prometheus validation
+```
+
+Garde un terminal administrateur séparé pour appliquer les manifests et exécuter les scripts de chaos ; le compte `sre-agent` ne possède pas ces droits.
 
 ## 9. Limites actuelles
 
-| Élément | État | Prévu |
-|---|---|---|
-| Collecte du contexte | Lit le fichier JSON | Appels Prometheus, Loki, `kubectl describe` et événements |
-| Exécution des actions | Commande construite, non lancée | `subprocess` avec bascule `dry-run` / réel |
-| Vérification du retour à la normale | Toujours vrai (stub) | Nouvelle lecture des métriques |
-| Validation humaine | Question au terminal | IHM |
-| Mesure MTTD/MTTR | Absente | Calcul depuis `fired_at` |
-| Rapport d'incident | Texte simple | Rapport complet (chronologie, cause racine, action, temps de résolution) |
-| Alertes de test | 3 scénarios | Redémarrages en boucle, dérive des données |
+- La validation humaine se fait au terminal, pas dans le tableau de bord.
+- Le mode surveillance traite une alerte à la fois et la déduplique par nom et `fired_at`.
+- Le dry-run de `rollout_restart` valide un patch équivalent, pas la commande de redémarrage elle-même.
+- Le MTTD dépend d'abord des fenêtres et délais `for` configurés dans Prometheus.
+- Le LLM peut se tromper ; les contrôles de risque, l'approbation et le RBAC limitent l'effet d'une erreur.
+- Les essais ont été réalisés sur Minikube et des pannes injectées ; ils ne remplacent pas une validation en production.
 
-## 10. Dépendances avec la partie plateforme
+## 10. Dépendances avec la plateforme
 
-- **Attendu de la plateforme** : adresse de Prometheus et Loki, noms des métriques et des alertes, compte de service Kubernetes avec son rôle RBAC.
-- **Fourni par l'agent** : liste des actions exécutées (`scale`, `rollout restart`, `rollout undo`, `set resources`), à autoriser exactement par le rôle RBAC, sans droit de suppression ni droit au niveau du cluster.
+La partie plateforme fournit Kubernetes, Prometheus, les règles d'alerte, les métriques du service, Loki et le compte de service. Le rôle `sre-agent` est limité à `sre-demo` : il peut lire les pods, événements, logs et ReplicaSets, et modifier le seul déploiement `skypulse-api` ainsi que son sous-ressource `scale`. Il ne peut ni supprimer de pods, ni gérer les secrets, ni agir dans un autre namespace ou au niveau du cluster.
+
+Le script `k8s/verifier-rbac-agent.ps1` vérifie les droits attendus et interdits. Le kubeconfig dédié est local, ignoré par Git, et son jeton expire après 24 heures.
