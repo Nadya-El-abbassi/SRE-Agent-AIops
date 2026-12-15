@@ -108,3 +108,11 @@ def panne_active() -> tuple[str, str] | None:
             if ligne.evenement == "reparation" or fin_derive:
                 active = None
     return active
+
+
+def trafic_actif() -> bool | None:
+    """Le trafic de fond tourne-t-il ? (requêtes /predict dans la dernière minute) ; None si Prometheus est injoignable."""
+    df = serie('sum(rate(http_requests_total{namespace="sre-demo", path="/predict"}[1m]))', minutes=2)
+    if df is None:
+        return None
+    return bool(not df.empty and df["valeur"].iloc[-1] > 0)

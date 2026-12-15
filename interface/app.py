@@ -85,13 +85,18 @@ with pannes:
     if active:
         st.warning(f"🔴 Panne **{active[0]}** active depuis {active[1]} UTC. Une seule panne à la fois (protocole) : "
                    "répare-la avec ✅ Rétablir avant d'en injecter une autre.")
+    trafic = d.trafic_actif()
+    if trafic is False:
+        st.warning("🛬 Aucun trafic sur /predict : erreurs, cpu, mémoire et dérive ne peuvent pas être détectées. "
+                   "Clique sur 🛫 Relancer le trafic normal et attends 3 min (ligne de base) avant d'injecter.")
     for col, (icone, titre, nom, desc, alerte) in zip(st.columns(5, gap="medium"), scenarios):
         with col.container(border=True, key=f"panne_{nom}"):
             st.markdown(f"<div style='text-align:center'><div class='panne-icone'>{icone}</div>"
                         f"<div class='panne-titre'>{titre}</div><div class='panne-desc'>{desc}</div>"
                         f"<div class='panne-alerte'>{alerte}</div></div>",
                         unsafe_allow_html=True)
-            clic = st.button("Injecter", key=nom, type="primary", width="stretch", disabled=active is not None)
+            bloque = active is not None or (trafic is False and nom != "crash")  # le crash n'a pas besoin de trafic
+            clic = st.button("Injecter", key=nom, type="primary", width="stretch", disabled=bloque)
             if clic and d.panne_active() is None:  # relu au clic : un double clic n'injecte pas deux pannes
                 with st.spinner(f"Injection : {nom}..."):
                     sortie = d.injecter(nom)
