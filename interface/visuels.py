@@ -90,7 +90,7 @@ button[data-variant="segmented_control"][aria-checked="true"] p {{ color: #fff !
 .carte small {{ color: {t['doux']}; font-size: 13px; }} .carte .val {{ font-size: 30px; font-weight: 800; margin-top: 2px; }}
 .degrade {{ background: linear-gradient(90deg, #06b6d4, #8b5cf6, #ec4899); -webkit-background-clip: text; color: transparent !important; }}
 .badge {{ padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }}
-.firing {{ background: #ef444433; color: #ef4444 !important; animation: clignote 1.2s infinite; }}
+.firing {{ background: #ef4444; color: #ffffff !important; animation: clignote 1.2s infinite; }}
 .pending {{ background: #f59e0b33; color: #d97706 !important; }} .ok {{ background: #10b98133; color: #059669 !important; }}
 .tableau {{ width: 100%; border-collapse: collapse; font-size: 14px; }}
 .tableau th {{ text-align: left; padding: 8px 10px; color: {t['doux']}; border-bottom: 2px solid {t['bord']}; }}
