@@ -30,6 +30,26 @@ jobs:
       - name: Tests (pytest)
         run: python -m pytest -q
 
+  outils:
+    name: Interface et scripts (lint)
+    # interface, injection de pannes, trafic, dérive et mesures : vérifiés à chaque PR
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Installer ruff (version figée)
+        run: pip install ruff==0.17.7
+
+      - name: Lint (ruff)
+        run: ruff check interface chaos load-test drift experiments/mesurer.py
+
+      - name: Syntaxe Python
+        run: python -m compileall -q interface chaos load-test drift experiments/mesurer.py
+
   image:
     name: Image Docker (build + publication)
     needs: service                       # seulement si les tests sont verts

@@ -35,7 +35,7 @@ def maintenant() -> str:
 
 def kubectl(*args: str, tolerer: bool = False, entree: str | None = None) -> str:
     resultat = subprocess.run(["kubectl", "-n", NAMESPACE, *args], input=entree, capture_output=True,
-                              text=True, encoding="utf-8")
+                              text=True, encoding="utf-8", check=False)  # code de retour vérifié juste après
     if resultat.returncode != 0 and not tolerer:
         sys.exit(f"kubectl {' '.join(args)} a échoué :\n{resultat.stderr.strip()}")
     return resultat.stdout.strip()
