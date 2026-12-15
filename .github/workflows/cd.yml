@@ -1,0 +1,145 @@
+name: CD
+
+# Déploiement continu en recette.
+# La CI teste le code et publie l'image sur GHCR (tag = SHA du commit).
+# Le CD prend cette image, la déploie dans un cluster Kubernetes jetable (kind, dans le runner),
+# avec les mêmes manifestes que Minikube, puis vérifie le déploiement, l'API et les droits RBAC de l'agent.
+# La production (Minikube, sur le PC) n'est pas joignable depuis GitHub : on y déploie ensuite
+# la même image avec k8s/deployer.ps1.
+
+on:
+  workflow_run:                    # après chaque CI terminée sur main
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:               # ou à la main, depuis l'onglet Actions
+    inputs:
+      sha:
+        description: "SHA complet du commit à déployer (vide = dernier commit de main)"
+        required: false
+        default: ""
+
+concurrency:
+  group: cd-recette
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: read                   # lire l'image sur GHCR
+
+jobs:
+  recette:
+    name: Recette (kind) + tests de fumée + RBAC
+    # seulement si la CI est verte (sinon l'image n'a pas été publiée)
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SHA: ${{ inputs.sha || github.event.workflow_run.head_sha || github.sha }}
+      IMAGE: ghcr.io/nadya-el-abbassi/sre-agent-aiops/service
+      NS: sre-demo
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+
+      - name: Créer le cluster de recette (kind)
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: recette
+
+      - name: Connexion à GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Récupérer l'image publiée par la CI
+        run: |
+          docker pull "$IMAGE:$SHA"
+          kind load docker-image "$IMAGE:$SHA" --name recette
+
+      - name: Déployer (mêmes manifestes que Minikube, image = ce commit)
+        run: |
+          kubectl apply -f k8s/00-namespace.yaml
+          # le manifeste fixe une ancienne image : on la remplace par celle du commit déployé
+          sed "s#image: $IMAGE:.*#image: $IMAGE:$SHA#" k8s/01-deployment.yaml | kubectl apply -f -
+          kubectl apply -f k8s/02-service.yaml -f k8s/03-rbac-agent.yaml
+          kubectl annotate deployment/skypulse-api -n "$NS" --overwrite \
+            kubernetes.io/change-cause="CD recette : image ${SHA:0:7}"
+          kubectl rollout status deployment/skypulse-api -n "$NS" --timeout=300s
+          kubectl get pods -n "$NS" -o wide
+
+      - name: Tests de fumée (/health, /ready, /predict, /metrics)
+        run: |
+          kubectl port-forward -n "$NS" svc/skypulse-api 8080:80 > /tmp/port-forward.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8080/health > /dev/null && break; sleep 1; done
+          set -x
+          curl -fsS http://127.0.0.1:8080/health | grep -q '"ok"'
+          curl -fsS http://127.0.0.1:8080/ready  | grep -q '"pret"'
+          curl -fsS -X POST http://127.0.0.1:8080/predict -H 'Content-Type: application/json' \
+            -d '{"airline":"AA","origin_airport":"JFK","destination_airport":"LAX","day_of_week":5,"scheduled_departure":1730,"scheduled_arrival":2045,"scheduled_time":375,"distance":2475}' \
+            | tee /tmp/predict.json | grep -q 'en_retard'
+          curl -fsS http://127.0.0.1:8080/metrics | grep -q 'http_requests_total{method="POST",path="/predict",status="200"}'
+
+      - name: Droits de l'agent (RBAC, 14 tests)
+        run: |
+          agent="system:serviceaccount:$NS:sre-agent"
+          erreurs=0
+          verifier() {  # attendu, verbe, ressource, options...
+            attendu=$1; shift
+            obtenu=$(kubectl auth can-i "$@" --as="$agent" 2>/dev/null || true)
+            if [ "$obtenu" = "$attendu" ]; then echo "OK    $attendu  $*"; else echo "ECHEC attendu $attendu, obtenu $obtenu : $*"; erreurs=$((erreurs + 1)); fi
+          }
+          verifier yes list   pods                     -n "$NS"
+          verifier yes get    pods                     -n "$NS" --subresource=log
+          verifier yes list   events                   -n "$NS"
+          verifier yes list   replicasets.apps         -n "$NS"
+          verifier yes patch  deployments/skypulse-api -n "$NS"
+          verifier yes patch  deployments/skypulse-api -n "$NS" --subresource=scale
+          verifier no  delete pods                     -n "$NS"
+          verifier no  delete deployments/skypulse-api -n "$NS"
+          verifier no  create deployments              -n "$NS"
+          verifier no  patch  deployments/autre        -n "$NS"
+          verifier no  get    secrets                  -n "$NS"
+          verifier no  create pods                     -n "$NS" --subresource=exec
+          verifier no  list   pods                     -n monitoring
+          verifier no  list   nodes
+          echo "$erreurs erreur(s)"
+          [ "$erreurs" -eq 0 ]
+
+      - name: Rollback (kubectl rollout undo vers la révision précédente)
+        run: |
+          # une 2e révision (même image, variable modifiée), puis retour arrière : ce que l'agent fera en cas de mauvaise version
+          kubectl set env deployment/skypulse-api -n "$NS" CD_TEST=revision2
+          kubectl rollout status deployment/skypulse-api -n "$NS" --timeout=300s
+          kubectl rollout undo deployment/skypulse-api -n "$NS"
+          kubectl rollout status deployment/skypulse-api -n "$NS" --timeout=300s
+          kubectl rollout history deployment/skypulse-api -n "$NS"
+          ! kubectl get deployment/skypulse-api -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].env}' | grep -q CD_TEST
+
+      - name: Diagnostic en cas d'échec
+        if: failure()
+        run: |
+          kubectl get all -n "$NS" || true
+          kubectl describe pods -n "$NS" || true
+          kubectl logs -n "$NS" deployment/skypulse-api --tail=50 || true
+          kubectl get events -n "$NS" --sort-by=.lastTimestamp | tail -30 || true
+
+      - name: Résumé
+        if: always()
+        run: |
+          {
+            echo "## CD recette : ${{ job.status }}"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Commit | \`${SHA:0:7}\` |"
+            echo "| Image | \`$IMAGE:${SHA:0:7}…\` |"
+            echo "| Cluster | kind \`recette\`, namespace \`$NS\` |"
+            echo ""
+            echo "Réponse de /predict : \`$(cat /tmp/predict.json 2>/dev/null || echo 'non testée')\`"
+            echo ""
+            echo "Déployer cette image sur Minikube : \`.\\k8s\\deployer.ps1 $SHA\`"
+          } >> "$GITHUB_STEP_SUMMARY"

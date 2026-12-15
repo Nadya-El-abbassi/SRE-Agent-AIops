@@ -6,7 +6,21 @@
 | `01-deployment.yaml` | 2 Pods, sondes `/health` et `/ready`, limites CPU et mémoire, mise à jour progressive |
 | `02-service.yaml` | adresse fixe `skypulse-api.sre-demo` (port 80 vers 8000) |
 
-L'image vient de GHCR, publiée par le CD (tag = commit).
+L'image vient de GHCR, publiée par la CI sur `main` (tag = SHA du commit).
+
+## Déploiement continu (CD)
+
+1. **CI** (`.github/workflows/ci.yml`) : lint, tests, puis image publiée sur GHCR.
+2. **CD** (`.github/workflows/cd.yml`) : après une CI verte sur `main`, l'image est déployée dans un
+   cluster de recette jetable (kind, dans le runner GitHub) avec ces manifestes, puis testée :
+   `rollout status`, `/health`, `/ready`, `/predict`, `/metrics`, les 14 tests RBAC de l'agent et un `rollout undo`.
+3. **Production (Minikube)** : le cluster du PC n'est pas joignable depuis GitHub (et ouvrir le PC à un
+   runner serait un risque). Une fois le CD vert, on déploie la même image :
+
+       .\k8s\deployer.ps1            # dernier commit de main
+       .\k8s\deployer.ps1 <sha>      # un commit précis
+
+   Le script fait `kubectl set image`, attend le `rollout status` et revient en arrière tout seul si les Pods ne deviennent pas prêts.
 
 ## Déployer (Minikube)
 
