@@ -27,10 +27,16 @@ spec:
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001             # l'utilisateur « app » du Dockerfile
+        seccompProfile:
+          type: RuntimeDefault       # filtre d'appels système par défaut du runtime
       containers:
         - name: api
           image: ghcr.io/nadya-el-abbassi/sre-agent-aiops/service:d7a35beb080f2fe02866cdf0fbec03b57b651bb4
           imagePullPolicy: IfNotPresent
+          securityContext:           # moindre privilège pour le conteneur
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           ports:
             - name: http
               containerPort: 8000
