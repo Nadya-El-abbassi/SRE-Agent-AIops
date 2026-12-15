@@ -26,6 +26,9 @@ grafana:
     dashboards:
       enabled: true
       searchNamespace: ALL       # charge les tableaux de bord déposés dans n'importe quel namespace
+  grafana.ini:
+    security:
+      allow_embedding: true      # autorise l'affichage de Grafana dans l'interface SkyPulse Ops (iframe)
 
 # Minikube n'expose pas ces composants : on les ignore pour éviter de fausses alertes
 kubeEtcd:
