@@ -152,15 +152,17 @@ Le LLM ne décide pas seul de l'exécution : le nœud de décision applique le n
 
 Les essais utilisent des scénarios de panne injectés dans un cluster Minikube et des alertes Prometheus. Le MTTD est calculé entre l'injection et la première évaluation où l'alerte attendue est active ; le MTTR va de l'injection au retour confirmé sous les seuils de service. Le même historique Prometheus et le même protocole sont utilisés avec et sans agent afin de rendre la comparaison cohérente. Le script `experiments/mesurer.py` calcule les mesures de référence ; `experiments/resultats_agent.py` résume les traitements consignés dans le journal d'audit.
 
-Le journal actuel contient des passages de démonstration et de mise au point, en plus des essais du protocole. Son résumé brut ne constitue donc pas encore une comparaison finale à 3 essais par scénario. Les résultats définitifs devront être produits à partir d'essais identifiés et conformes, puis comparés à la référence sans agent.
+Les essais non conformes au protocole (alerte déjà active, pannes superposées, trafic absent) sont exclus avec leur raison écrite (`--exclure`). Les résultats retenus sont :
 
-| Scénario | Mesure à présenter | Résultat final |
-|---|---|---|
-| Erreurs 5xx | MTTD, MTTR, action correcte | À compléter avec les essais retenus |
-| CPU / latence | MTTD, MTTR, action correcte | À compléter avec les essais retenus |
-| Mémoire / OOMKilled | MTTD, MTTR, action correcte | À compléter avec les essais retenus |
-| Redémarrage de pod | MTTD, observation de l'auto-rétablissement | À compléter avec les essais retenus |
-| Dérive des données | MTTD, absence d'action et escalade | À compléter avec les essais retenus |
+| Scénario | Sans agent (opératrice) | Avec agent | Action de l'agent |
+|---|---|---|---|
+| Erreurs 5xx (mauvaise version) | MTTD 105 s · réparation 129 s · MTTR 248 s | réparation 124 s après le début du trafic (essai du 15/12, 10:45) | rollback réel, action correcte |
+| CPU / latence | MTTD 120 s · réparation 257 s · MTTR 360 s | diagnostic et proposition en mode validation | rollback si régression de version, sinon scale |
+| Mémoire / OOMKilled | MTTD 95 s · réparation 272 s · MTTR 305 s | proposition testée sur alerte simulée | patch_resources (limite 1 Gi) ou rollback |
+| Redémarrage de Pod | MTTD 20 s · MTTR 305 s (auto-réparation Kubernetes) | aucune action nécessaire | « aucune » : Kubernetes relance le Pod |
+| Dérive des données | MTTD 220 s · MTTR 745 s | escalade à l'équipe ML, sans action sur le cluster | « aucune » + rapport Evidently |
+
+Sur la panne « erreurs », l'agent égale l'opératrice attentive (124 s contre 129 s) avec l'action correcte. Le détail des essais, la méthode et la discussion sont dans le [rapport final](docs/rapport_final_agent_sre.pdf) (chapitres 12 et 13).
 
 Le MTTD dépend principalement des fenêtres et délais configurés dans Prometheus ; le bénéfice attendu de l'agent porte surtout sur le diagnostic, la décision et le délai de remédiation après déclenchement de l'alerte.
 
