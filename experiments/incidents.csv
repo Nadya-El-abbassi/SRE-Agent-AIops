@@ -39,3 +39,32 @@ horodatage_utc,scenario,evenement,alerte_attendue,details
 2026-12-15T09:32:46+00:00,cpu,deploye,HighLatencyP95,CHAOS_MODE=cpu
 2026-12-15T09:36:39+00:00,retablir,reparation,,CHAOS_MODE=aucun
 2026-12-15T09:37:04+00:00,retablir,deploye,,CHAOS_MODE=aucun
+2026-12-15T16:02:19+00:00,cpu,injection,HighLatencyP95,CHAOS_MODE=cpu
+2026-12-15T16:02:44+00:00,cpu,deploye,HighLatencyP95,CHAOS_MODE=cpu
+2026-12-15T16:15:41+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-15T16:15:45+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-15T16:16:09+00:00,retablir,deploye,,CHAOS_MODE=aucun
+2026-12-15T16:16:09+00:00,retablir,deploye,,CHAOS_MODE=aucun
+2026-12-15T16:16:20+00:00,trafic,lancement,,PROFIL=normal DUREE_S=900
+2026-12-15T16:16:22+00:00,trafic,lancement,,PROFIL=normal DUREE_S=900
+2026-12-15T16:20:42+00:00,trafic,lancement,,PROFIL=normal DUREE_S=900
+2026-12-15T16:26:57+00:00,cpu,injection,HighLatencyP95,CHAOS_MODE=cpu
+2026-12-15T16:27:25+00:00,cpu,deploye,HighLatencyP95,CHAOS_MODE=cpu
+2026-12-15T16:29:18+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-15T16:29:53+00:00,retablir,deploye,,CHAOS_MODE=aucun
+2026-12-15T16:34:13+00:00,trafic,lancement,,PROFIL=normal DUREE_S=900
+2026-12-15T16:36:22+00:00,cpu,injection,HighLatencyP95,CHAOS_MODE=cpu
+2026-12-15T16:36:49+00:00,cpu,deploye,HighLatencyP95,CHAOS_MODE=cpu
+2026-12-15T16:39:24+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-15T16:39:49+00:00,retablir,deploye,,CHAOS_MODE=aucun
+2026-12-15T16:40:22+00:00,trafic,lancement,,PROFIL=normal DUREE_S=900
+2026-12-15T16:40:56+00:00,trafic,lancement,,PROFIL=normal DUREE_S=900
+2026-12-15T20:23:03+00:00,trafic,lancement,,PROFIL=normal DUREE_S=900
+2026-12-15T20:26:27+00:00,erreurs,injection,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-15T20:26:49+00:00,erreurs,deploye,HighErrorRate,CHAOS_MODE=erreurs
+2026-12-15T20:28:44+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-15T20:29:05+00:00,retablir,deploye,,CHAOS_MODE=aucun
+2026-12-15T20:31:44+00:00,cpu,injection,HighLatencyP95,CHAOS_MODE=cpu
+2026-12-15T20:32:05+00:00,cpu,deploye,HighLatencyP95,CHAOS_MODE=cpu
+2026-12-15T20:34:38+00:00,retablir,reparation,,CHAOS_MODE=aucun
+2026-12-15T20:35:00+00:00,retablir,deploye,,CHAOS_MODE=aucun
